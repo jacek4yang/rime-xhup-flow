@@ -41,9 +41,9 @@ switches:
   - name: quick_hint
     reset: 1
     states: [关闭提示, 简码提示]
-  # 独立质量与兼容门禁通过前保持关闭；切换关闭可回退原生边界规划。
+  # 同一个方案内可临时恢复原生组句；默认使用联合候选生成。
   - name: joint_decoder
-    reset: 0
+    reset: 1
     states: [原生组句, 联合组句]
   # 候选注释调试模式:开 = 在注释中输出明确可信的元数据标签([S], [USR])。
   - name: debug_candidate_annotations
@@ -156,6 +156,7 @@ flow_readonly:
   initial_quality: 100
 
 flow:
+  enable_mixed_words: true
   # Native tick-based update quota. Exhaustion pauses learning, never typing;
   # reset/import is explicit, and no second Lua persistence ledger is used.
   learning_max_updates: 65536

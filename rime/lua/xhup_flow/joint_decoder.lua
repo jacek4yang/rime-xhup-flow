@@ -2,6 +2,7 @@
 -- Native storage and candidate construction remain outside this pure search.
 local M = { max_input = 128, beam_width = 8,
   max_edge = 32, max_edges = 256, max_pending = 7 }
+local mixed = require("xhup_flow.mixed_words")
 local LOG_Q10 = 1024 / math.log(2)
 
 -- Packed projection row: "\3 key \2 item \1 item ... \3 next-key ...".
@@ -65,13 +66,13 @@ end
 -- supplies a contextual score. Callbacks are deterministic and must not mutate
 -- retained edges.
 -- start/finish are zero-based raw-key offsets, never virtual query offsets.
-function M.search(raw, edges_at, transition)
+function M.search(raw, edges_at, transition, strict)
   local n = #raw
   if n == 0 or n > M.max_input or raw:find("[^a-z]") then
     return { paths = {}, reason = "unsupported_input", truncated_edges = 0 }
   end
   local root = { finish = 0, score = 0, lexical = 0, context = 0, compatibility = 0,
-    count = 0, serial = 0 }
+    count = 0, serial = 0, word = false, fully_shaped = true, shaped = 0 }
   local beams = { [0] = { root } }
   local serial, truncated = 0, 0
   local width = M.beam_width
@@ -90,7 +91,7 @@ function M.search(raw, edges_at, transition)
             and raw:sub(start + 1, finish) == edge.keys
           last_keys = edge.keys
         end
-        local compatibility = edge.compatibility or 0
+        local compatibility = (edge.compatibility or 0) + (strict and edge.final_shape and 12288 or 0)
         if valid_keys and finite(edge.lexical) and finite(compatibility) then
           local target = beams[finish]
           if not target then target = {}; beams[finish] = target end
@@ -106,12 +107,19 @@ function M.search(raw, edges_at, transition)
             if valid_context then
               local score = previous.score + edge.lexical + context + compatibility
               local count = previous.count + 1
+              local word = previous.word or edge.word == true
+              local fully_shaped = previous.fully_shaped and edge.glyph_exact4 == true
+              local shaped = previous.shaped + (edge.shape_evidence or 0)
+              -- A composed all-single reading is not automatically a word.
+              -- Leave individually typed characters and all-explicit full-code
+              -- runs available; do not fabricate a two-character lexical item.
+              local admissible = not strict or finish < n or count == 1 or word or fully_shaped
               serial = serial + 1
               -- New serials always sort behind retained nodes with the same
               -- score and count. Reject against the last retained node before
               -- probing the insertion position without a Lua comparator call.
               local worst = target[target_count]
-              if (target_count < width or score > worst.score
+              if admissible and (target_count < width or score > worst.score
                 or (score == worst.score and count < worst.count))
                 and score > -INFINITY and score < INFINITY then
                 local position = target_count + 1
@@ -130,12 +138,14 @@ function M.search(raw, edges_at, transition)
                   target[target_count] = nil
                   node.previous, node.edge, node.finish = previous, edge, finish
                   node.score, node.count, node.serial = score, count, serial
+                  node.word, node.fully_shaped, node.shaped = word, fully_shaped, shaped
                   node.lexical = previous.lexical + edge.lexical
                   node.context = previous.context + context
                   node.compatibility = previous.compatibility + compatibility
                 else
                   node = { previous = previous, edge = edge, finish = finish,
                     score = score, count = count, serial = serial,
+                    word = word, fully_shaped = fully_shaped, shaped = shaped,
                     lexical = previous.lexical + edge.lexical,
                     context = previous.context + context,
                     compatibility = previous.compatibility + compatibility }
@@ -230,7 +240,7 @@ local function remember(shared, index, code, items)
 end
 
 -- Query-local normalization budgets remain identical on cold and warm caches.
-function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty)
+function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty, mixed_enabled)
   split_penalty = split_penalty or 0
   assert(finite(split_penalty) and split_penalty >= 0, "invalid shape compatibility cost")
   assert(memory.user_dict == nil and aliases.user_dict == nil, "lexical lookup must be read-only")
@@ -241,11 +251,11 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
   -- Compatibility depends on the following keys. Never reuse a penalized edge
   -- at a position without the same primary full-code evidence (or vice versa).
   local prepared = {
-    plain = { canonical = {}, static_alias = {}, spelled_alias = {} },
-    split = { canonical = {}, static_alias = {}, spelled_alias = {} },
+    plain = { canonical = {}, static_alias = {}, spelled_alias = {}, mixed_word = {} },
+    split = { canonical = {}, static_alias = {}, spelled_alias = {}, mixed_word = {} },
   }
   local prepared_count = 0
-  local stats = { lookups = 0, reverse = 0, rows = 0, normalization_budget = 0 }
+  local stats = { lookups = 0, reverse = 0, rows = 0, normalization_budget = 0, truncated = 0 }
   local normalization_left = 0
   local function lookup(owner, cache, code, bound)
     local cached = cache[code]
@@ -278,7 +288,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
       end
       -- Only eight accepted rows form lexical edges. Alias eligibility uses the
       -- separately verified 64-row projection, not this materialized shortlist.
-      if #items == 8 or examined >= bound then break end
+      if #items == (mixed_enabled and (owner == memory and 24 or 12) or 8) or examined >= bound then break end
     end
     cache[code] = items
     if shared then remember(shared, index, code, items) end
@@ -329,37 +339,133 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     normalized[text] = best or false
     return best
   end
+  local token_cache, prefix_cache, word_cache = {}, {}, {}
+  local function tokens(start)
+    if token_cache[start] then return token_cache[start] end
+    local edges = {}
+    for n = 1, math.min(4, #raw - start) do
+      local code = raw:sub(start + 1, start + n)
+      local groups = {}
+      local function offered(item, sound)
+        if not sound or not sound:match("^[a-z][a-z]$") then return end
+        if #mixed.characters(item.text) ~= 1 then return end
+        local glyphs = groups[sound] or {}
+        glyphs[item.text], groups[sound] = true, glyphs
+      end
+      if n == 1 then
+        for _, item in ipairs(lookup(aliases, static, code, 12)) do
+          if #mixed.characters(item.text) == 1 then
+            for _, spelling in ipairs(projected_rows(item.text)) do
+              if spelling.id and #spelling.spelling == 2 then offered(item, spelling.sound) end
+            end
+          end
+        end
+      else
+        local native_lengths = lengths[code:sub(1, 2)] or ""
+        if native_lengths:find(string.char(n), 1, true) then
+          for _, item in ipairs(lookup(memory, canonical, code, 64)) do
+            if item.spelling == code then offered(item, code:sub(1, 2)) end
+          end
+          -- Projection is not required for exact frozen glyph codes: shape and
+          -- reading are already encoded in the exact static lookup.
+          if n >= 3 then
+            for _, item in ipairs(lookup(aliases, static, code, 12)) do
+              offered(item, code:sub(1, 2))
+            end
+          end
+        end
+      end
+      local readings = {}
+      for reading in pairs(groups) do readings[#readings + 1] = reading end
+      table.sort(readings)
+      for _, reading in ipairs(readings) do
+        edges[#edges + 1] = { sound = reading, glyphs = groups[reading], finish = start + n,
+          span = n, shape = math.max(0, n - 2), one = n == 1 and 1 or 0 }
+      end
+    end
+    token_cache[start] = edges
+    return edges
+  end
+  local function prefix(code, budget)
+    if prefix_cache[code] ~= nil then return prefix_cache[code] end
+    if budget.left <= 0 then return false end
+    budget.left = budget.left - 1
+    stats.lookups = stats.lookups + 1
+    local hit = memory:dict_lookup(code, true, 1) and true or false
+    prefix_cache[code] = hit
+    return hit
+  end
+  local function words(code, budget)
+    if word_cache[code] then return word_cache[code] end
+    if not canonical[code] and not (shared and shared.canonical[code]) then
+      if budget.left <= 0 then return {} end
+      budget.left = budget.left - 1
+    end
+    local items = lookup(memory, canonical, code, 64)
+    local rows = {}
+    for _, item in ipairs(items) do
+      if item.spelling == code and #mixed.characters(item.text) * 2 == #code then
+        rows[#rows + 1] = item
+      end
+    end
+    word_cache[code] = rows
+    return rows
+  end
+  local primary_seen = {}
+  local function primary_at(start)
+    if primary_seen[start] ~= nil then return primary_seen[start] or nil end
+    local code = raw:sub(start + 1, start + 4)
+    local lens = lengths[code:sub(1, 2)] or ""
+    if #code == 4 and split_penalty > 0 and lens:find("\4", 1, true) then
+      local first = lookup(aliases, static, code, 12)[1]
+      if first and #mixed.characters(first.text) == 1 then
+        for _, item in ipairs(lookup(memory, canonical, code, 64)) do
+          if item.text == first.text then primary_seen[start] = item.text; return item.text end
+        end
+      end
+    end
+    primary_seen[start] = false
+    return nil
+  end
+  local total_mixed_probes = 224
   return function(start)
     normalization_left = 32
     local edges = {}
     local remaining = #raw - start
     local native_lengths = lengths[raw:sub(start + 1, start + 2)] or ""
-    local primary
-    if split_penalty > 0 and remaining >= 4 and native_lengths:find("\4", 1, true) then
-      local full_code = raw:sub(start + 1, start + 4)
-      local first = lookup(aliases, static, full_code, 8)[1]
-      if first and first.text:match("^[%z\1-\127\194-\244][\128-\191]*$") then
-        for _, item in ipairs(lookup(memory, canonical, full_code, 64)) do
-          if item.text == first.text then primary = first.text; break end
-        end
-      end
-    end
+    local primary = primary_at(start)
+    local final_start = #raw - 4
+    local final_glyph = final_start >= start and primary_at(final_start) or nil
     local seen = {}
-    local function add(code, text, codes, weight, source, fallback_score, sound, native_key)
-      local key = code .. "\0" .. text
+    local function add(code, text, codes, weight, source, fallback_score, sound, native_key, shape, internal_cost)
+      local key = code .. "\0" .. text .. (shape and ":" .. shape or "")
       if seen[key] then return end
       local split = primary and (#code < 4 or (#code == 4 and text ~= primary))
+      -- A mixed word that consumes several characters does not prove the first
+      -- exact four-key glyph was split correctly. If the code has a different
+      -- prefix glyph, preserve the existing exact-shape compatibility prior.
+      local displaces = primary and shape and text:sub(1, #primary) ~= primary
+      if displaces then split = true end
       local cache = (split and prepared.split or prepared.plain)[source]
-      local edge = cache[key]
+      local displaces_tail = final_glyph and start < final_start and start + #code == #raw
+        and text:sub(-#final_glyph) ~= final_glyph
+      local cache_key = key .. (displaces and ":strong" or "") .. (internal_cost and ":" .. internal_cost or "")
+        .. (displaces_tail and ":tail" or "")
+      local edge = cache[cache_key]
       if not edge then
         local lexical = fallback_score or score(text, weight, sound)
         if not finite(lexical) then return end
         edge = { keys = code, text = text,
           codes = type(codes) == "number" and { codes } or codes,
-          lexical = lexical, compatibility = split and -split_penalty or 0,
-          source = source, native_key = native_key }
+          lexical = lexical, compatibility = -(split and split_penalty or 0) - (internal_cost or 0)
+            - (displaces_tail and split_penalty or 0),
+          source = source, native_key = native_key,
+          final_shape = final_glyph and start == final_start and #code == 4 and text == final_glyph,
+          word = #mixed.characters(text) > 1,
+          glyph_exact4 = #code == 4 and #mixed.characters(text) == 1,
+          shape_evidence = shape or (#mixed.characters(text) == 1 and math.max(0, #code - 2) or 0) }
         if prepared_count < 1024 then
-          cache[key] = edge
+          cache[cache_key] = edge
           prepared_count = prepared_count + 1
         end
       end
@@ -406,8 +512,51 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
         end
       end
     end
+    if mixed_enabled and total_mixed_probes > 0 then
+      local steps = math.min(total_mixed_probes, mixed.max_probes)
+      local budget = { left = steps }
+      for _, hit in ipairs(mixed.collect(raw, start, tokens, words, prefix, budget, stats)) do
+        local item = hit.item
+        local benefit = math.min(hit.shape, 10) * 768
+        local penalty, spans = 0, hit.path
+        local glyphs = mixed.characters(item.text)
+        for i = #glyphs, 1, -1 do
+          local at = spans.previous.finish
+          local glyph = at ~= start and primary_at(at)
+          if glyph and (spans.finish - at < 4 or glyphs[i] ~= glyph) then
+            penalty = penalty + split_penalty * 2
+          end
+          spans = spans.previous
+        end
+        add(hit.code, item.text, item.id, item.weight, "mixed_word",
+          score(item.text, item.weight, item.sound) + benefit, item.sound, item.spelling .. " ", hit.shape, penalty)
+      end
+      total_mixed_probes = total_mixed_probes - steps + budget.left
+    end
     return edges
   end, stats
+end
+
+-- Native may synthesize an all-single two-character sentence before the
+-- joint lattice. It is not an attested word just because both glyphs exist.
+function M.attested_two_character(raw, text, reverse, memory)
+  local chars = mixed.characters(text)
+  if #chars ~= 2 then return true end
+  if reverse:lookup(text):find("%S") then return true end
+  if #raw ~= 8 then return false end
+  for i, glyph in ipairs(chars) do
+    local code = raw:sub(4 * i - 3, 4 * i)
+    local found = false
+    memory:dict_lookup(code, false, 32)
+    local visited = 0
+    for item in memory:iter_dict() do
+      visited = visited + 1
+      if item.text == glyph then found = true; break end
+      if visited == 32 then break end
+    end
+    if not found then return false end
+  end
+  return true
 end
 
 local function native_entry(path)
