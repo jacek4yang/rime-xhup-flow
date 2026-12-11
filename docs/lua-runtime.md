@@ -25,8 +25,8 @@ Rust 离线 lattice/decoder、`native_lookup` 原型和研究 TSV 不作为实�
 无需覆盖用户的 `rime.lua`。注释和调序位于 `uniquifier` 之前。
 
 主方案 **需要实际可用的 librime-lua**。插件缺失时，静态 translator 可能仍有
-候选，但这不是完整 Flow；应使用独立的 `xhup_flow_static`。后者零 Lua、
-零学习，是兼容与隐私回退锚点。Weasel/Squirrel 常见发行包内置 Lua，不等于
+候选，但这不是完整 Flow；请修复当前前端的 Lua 插件并重新部署，不需要另一套方案。
+零 Lua 对照仅用于仓库测试。Weasel/Squirrel 常见发行包内置 Lua，不等于
 每个用户进程已经注册并启用了模块；Windows/macOS 按 README 由用户验收。
 
 有界学习还要求可用的原生 memorization callback、disconnect 和用户词典 tick
@@ -44,7 +44,7 @@ CLI doctor、Trainer 和 Lua 文件预检均不得把安装完整视为运行 PA
 - 原生 `xhup_flow_user` 是唯一持久运行时学习存储，具备保守更新配额。
 - 可选会话调序只在显式启用后观察提交；会话记忆最多 512 项/项 256 字节。
 - 关闭清除，重启为空，多引擎隔离；历史 TSV 不读取、不改写、不自动迁移。
-- 原生学习与会话调序是不同开关，隐私敏感场景请选择 Static。
+- 原生学习与会话调序是不同开关；关闭本地学习请给当前方案设置 `flow/enable_user_dict: false`。
 
 见 [context-memory-persistence.md](context-memory-persistence.md)。
 

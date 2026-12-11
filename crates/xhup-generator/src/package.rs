@@ -1,6 +1,6 @@
 //! 跨平台便携 Rime 源包的模板渲染与多产物生成。
 //!
-//! 主方案依赖 librime-lua；独立 Static 方案保留无 Lua 的兼容回退。
+//! 仅发布一个可选的 XHUP Flow 方案；静态对照只供仓库测试。
 //! 人类维护模板与 Lua 源码，生成器验证并构建可移植模块、词典和来源清单。
 //! 不发布平台专用 Lua 字节码或构建主机的 Rime 部署二进制。
 //!
@@ -38,9 +38,6 @@ const RIME_DICTIONARY_FILENAME: &str = "xhup_flow.dict.yaml";
 /// 方案产物文件名。
 const RIME_SCHEMA_FILENAME: &str = "xhup_flow.schema.yaml";
 
-/// 静态兼容方案产物文件名(Flow 引擎的静态回退,不重复静态词典)。
-const RIME_STATIC_SCHEMA_FILENAME: &str = "xhup_flow_static.schema.yaml";
-
 /// 辅助词典的「编译 wrapper」schema(见 generate_rime_artifacts 文档)。
 const RIME_FLOW_WRAPPER_SCHEMA_FILENAME: &str = "xhup_flow_flow.schema.yaml";
 const RIME_LEARN_WRAPPER_SCHEMA_FILENAME: &str = "xhup_flow_user.schema.yaml";
@@ -51,10 +48,6 @@ const DICTIONARY_TEMPLATE: &str = include_str!("../../../rime/templates/xhup_flo
 
 /// 方案模板。
 const SCHEMA_TEMPLATE: &str = include_str!("../../../rime/templates/xhup_flow.schema.yaml.in");
-
-/// 静态兼容方案模板。
-const STATIC_SCHEMA_TEMPLATE: &str =
-    include_str!("../../../rime/templates/xhup_flow_static.schema.yaml.in");
 
 /// 编译 wrapper schema 模板:librime 部署只编译「默认 translator 命名
 /// 空间」的词典;`table_translator@flow` / `@learn`
@@ -245,14 +238,6 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
         Some(&model_id),
         Some(&alias_id),
     )?;
-    let static_schema = render_template(
-        STATIC_SCHEMA_TEMPLATE,
-        RIME_STATIC_SCHEMA_FILENAME,
-        None,
-        None,
-        None,
-        None,
-    )?;
     let dictionary = render_template(
         DICTIONARY_TEMPLATE,
         RIME_DICTIONARY_FILENAME,
@@ -285,7 +270,7 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
         None,
         None,
     )?;
-    let lua_modules = compile_runtime(&[&schema, &static_schema], &native_edges, &joint_scores)?;
+    let lua_modules = compile_runtime(&[&schema], &native_edges, &joint_scores)?;
     let mut artifacts = vec![
         RimeArtifact {
             filename: "default.custom.yaml",
@@ -350,10 +335,6 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
             filename: RIME_SCHEMA_FILENAME,
             contents: schema,
         },
-        RimeArtifact {
-            filename: RIME_STATIC_SCHEMA_FILENAME,
-            contents: static_schema,
-        },
     ];
     let mut identities: Vec<_> = artifacts
         .iter()
@@ -365,7 +346,6 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
                 "default.custom.yaml" => "rime/package/default.custom.yaml",
                 "xhup_flow.sources.tsv" => "data/xhup/sources.tsv",
                 RIME_SCHEMA_FILENAME => "rime/templates/xhup_flow.schema.yaml.in",
-                RIME_STATIC_SCHEMA_FILENAME => "rime/templates/xhup_flow_static.schema.yaml.in",
                 RIME_DICTIONARY_FILENAME => "rime/templates/xhup_flow.dict.yaml.in",
                 RIME_SHORTCUT_DICTIONARY_FILENAME => "crates/xhup-generator/src/rime_shortcuts.rs",
                 RIME_CHAR_DICTIONARY_FILENAME => "crates/xhup-generator/src/rime.rs",

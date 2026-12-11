@@ -16,7 +16,6 @@ clients: Weasel (Windows), Squirrel (macOS), Fcitx5-Rime / IBus-Rime
 | ---- | ---- |
 | `default.custom.yaml` | 独占列表：Rime 只显示 XHUP Flow（替换前必须备份原文件） |
 | `xhup_flow.schema.yaml` | 主方案(Flow:静态层 + 组句 + 本地学习) |
-| `xhup_flow_static.schema.yaml` | 静态回退方案(仅固定层,无组句学习) |
 | `xhup_flow.dict.yaml` | 顶层词典(导入下列词典) |
 | `xhup_flow_chars.dict.yaml` | 单字全码(2/3/4 码) |
 | `xhup_flow_words.dict.yaml` | 固定词语层(4/6/8 键) |
@@ -41,12 +40,12 @@ clients: Weasel (Windows), Squirrel (macOS), Fcitx5-Rime / IBus-Rime
 | `NOTICE.md` / `licenses/` | 数据署名、项目改动及许可文本（再分发须保留） |
 | `INSTALL.md` | 本说明(部署时无需复制) |
 
-**Lua 运行时合同与方案选择**:
+**唯一方案与 Lua 运行时**:
 - 主方案 `xhup_flow` 需要具有相应 API 的 `librime-lua`。客户端版本名本身不能证明
   `TableTranslator`、字典查询及有界学习所需 API 可用；较旧插件可能只读降级。
   `xhup-cli doctor` 区分文件/配置证据与未知的实时能力，不能替代逐键与重启测试。
-- `xhup_flow_static` 是零 Lua、零学习、零网络的兼容基准。其冻结 exact 菜单合同
-  不表示主方案每个中间 preedit 完全相同；无合适 Lua 插件时请使用此方案。
+- 无可用 Lua 插件时，当前方案仍能提供固定码表候选；连续组词需要修好插件后重新部署，
+  不要切换到另一套 XHUP。
 - 本包完全遵循零 `rime.lua` 架构, 绝不触碰用户 `lua/` 目录下 `lua/xhup_flow/` 以外的任何文件。
 
 **为什么有 wrapper schema**:PRIMARY 与 FIXED_FIRST 是静态主词典的导入表；
@@ -54,10 +53,11 @@ clients: Weasel (Windows), Squirrel (macOS), Fcitx5-Rime / IBus-Rime
 组句/学习 provider 使用，不重复编译另一份 Flow table。
 Flow wrapper 保留作兼容/研究资源。wrapper 不在 `schema_list` 中，不供用户选择。
 
-**安装后 Rime 的方案列表只有 `xhup_flow`。** Static 和 wrapper 文件保留作
-兼容/编译资源，不显示在方案菜单，不会自动添加默认拼音或其他方案。
-这只修改 Rime 内部方案，不卸载系统键盘、系统输入法或其他方案文件。
-如确需排障时启用 Static，请显式修改自己的方案列表；这将退出独占配置。
+**安装后 Rime 的方案列表只有「小鹤音形」(`xhup_flow`)。**
+静态对照不随包分发；词典编译 wrapper 不是可选方案。升级时如曾手工加过旧静态、
+四码预览或经典方案条目，备份后将自己当前配置的 `patch/schema_list` 改成只包含
+`xhup_flow`，保留其他自定义项，再重新部署。无需删除旧方案文件、`user.yaml`、
+任何学习词库或系统输入法。可用 `buihys` 检查是否能选中「不常用」。
 
 ## 安装 / Install
 

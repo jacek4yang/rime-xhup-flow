@@ -276,6 +276,15 @@ static int menu_has_prefix(const char *menu, const char *prefix) {
     return menu[prefix_len] == '\0' || menu[prefix_len] == SEP;
 }
 
+/* Explicit, tested Flow-only policy exception; the archived Static comparison
+ * and historical source hash never change. Still require the full old suffix. */
+static const char *after_preferred_word(const char *code, const char *menu) {
+    static const char prefix[] = "规约\x1f";
+    if (strcmp(code, "gvyt")) return menu;
+    return strncmp(menu, prefix, sizeof(prefix) - 1) == 0
+        ? menu + sizeof(prefix) - 1 : NULL;
+}
+
 /* ── 模式:baseline-capture / baseline-compare(全静态等值,两趟进程) ──
  *
  * glog 不允许同进程二次 initialize(CI librime 1.10 CHECK 失败),
@@ -407,8 +416,9 @@ static int run_baseline_compare(const char *shared, const char *flow_dir,
         type_keys(session, line);
         capture_menu(session, menu, sizeof(menu));
         ++codes;
+        const char *static_prefix = after_preferred_word(line, menu);
         int equal = strcmp(expected, static_menu) == 0 &&
-                    menu_has_prefix(menu, static_menu);
+                    static_prefix && menu_has_prefix(static_prefix, static_menu);
         int dup = menu_has_duplicate(menu);
         if (!equal) {
             ++mismatches;
@@ -484,13 +494,8 @@ static int run_static_baseline_learned(const char *shared,
         ++codes;
 
         /* 静态菜单必须是 FLOW 菜单的前缀(逐项同序)。 */
-        size_t expected_len = strlen(expected);
-        int prefix_ok = strncmp(flow_menu, expected, expected_len) == 0;
-        /* 前缀后要么结束,要么恰是 SEP(追加动态候选)。 */
-        if (prefix_ok && flow_menu[expected_len] != '\0' &&
-            flow_menu[expected_len] != SEP) {
-            prefix_ok = 0;
-        }
+        const char *static_prefix = after_preferred_word(code, flow_menu);
+        int prefix_ok = static_prefix && menu_has_prefix(static_prefix, expected);
         int top1_ok = 1;
         int dup = 0;
         {

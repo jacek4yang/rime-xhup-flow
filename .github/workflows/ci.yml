@@ -326,9 +326,9 @@ jobs:
       - name: 构建 xhup-cli(doctor 与学习管理使用)
         run: cargo build -p xhup-cli --locked
 
-      # 纯静态回退与无插件降级门禁: xhup_flow_static 保持零 Lua 运行,
-      # 无插件时只承诺独立 Static;主方案的原生边界提供者需要 Lua。
-      - name: librime session 冒烟(无插件纯静态回退)
+      # 冻结的历史 Static 仅作为测试对照；新包只提供 xhup_flow。
+      # 后续 exclusive schema 门禁独立验证主方案的无插件固定输入。
+      - name: 历史静态对照冒烟（无插件）
         run: XHUP_SMOKE_STATIC_ONLY=1 tests/librime/run-runtime-smoke.sh /tmp/xhup-flow-package
 
       - name: 安装 librime-lua 插件与 Lua 解释器

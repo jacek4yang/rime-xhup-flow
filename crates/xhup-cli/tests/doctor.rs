@@ -130,12 +130,12 @@ fn doctor_fails_when_lua_plugin_missing_for_flow() {
 }
 
 #[test]
-fn doctor_passes_static_fallback_without_lua() {
+fn doctor_rejects_retired_static_schema() {
     let dir = temp_user_dir();
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("xhup_flow_static.schema.yaml"), "# static").unwrap();
 
-    // 针对 xhup_flow_static 方案运行 doctor，无 Lua 插件亦应通过
+    // 退役选项留在用户硬盘上也不能诊断成当前方案。
     let doctor_cli = Cli::try_parse_from([
         "xhup-cli",
         "doctor",
@@ -145,7 +145,7 @@ fn doctor_passes_static_fallback_without_lua() {
         "xhup_flow_static",
     ])
     .unwrap();
-    run(doctor_cli).unwrap();
+    assert!(matches!(run(doctor_cli), Err(CliError::Doctor(_))));
 
     let _ = fs::remove_dir_all(&dir);
 }

@@ -182,7 +182,7 @@ jobs:
       - name: 生产 Lua 模块加载、源码语义回归与冻结数据全表比较
         run: python3 tests/lua/run_runtime_suite.py build/rime-package
 
-      - name: librime 编译校验(临时目录部署两套方案)
+      - name: librime 编译校验（唯一对外方案）
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
@@ -217,16 +217,18 @@ jobs:
             compile_dict_via_wrapper "$work" "$dict"
           done
           rime_deployer --compile "$work/xhup_flow.schema.yaml" "$work" "$shared"
-          rime_deployer --compile "$work/xhup_flow_static.schema.yaml" "$work" "$shared"
           # rime_deployer 把编译产物写入 <user_dir>/build/。
           for bin in build/xhup_flow.table.bin build/xhup_flow_flow.table.bin \
                      build/xhup_flow_alias_projection.reverse.bin; do
             [[ -s "$work/$bin" ]] || { echo "::error::编译产物缺失: $bin"; exit 1; }
           done
-          echo "librime 编译校验通过:两套方案、PRIMARY/FIXED_FIRST/Flow 词典及只读规范化索引编译成功"
+          echo "librime 编译校验通过：小鹤音形、PRIMARY/FIXED_FIRST/Flow 词典及只读规范化索引"
 
-      - name: 真实部署路径回归守卫（单一原生表、实际 Flow/Static 输入）
+      - name: 真实部署路径回归守卫（单一原生表、唯一小鹤音形）
         run: tests/librime/run-deploy-audit.sh build/rime-package
+
+      - name: 唯一方案与字词同码回归
+        run: tests/librime/run-exclusive-schema.sh build/rime-package
 
       - name: 发布包逐键与原生学习持久化门禁
         run: XHUP_AUDIT_ONLY_REPLAY=1 XHUP_REPLAY_VERIFY_LEARNING=1 tests/librime/run-flow-audit.sh build/rime-package

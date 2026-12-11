@@ -4,7 +4,7 @@
 schema:
   schema_id: xhup_flow_static
   name: 小鹤音形(静态)
-  version: "{{VERSION}}"
+  version: "1.0.0"
   author:
     - XHUP Flow
   dependencies: []

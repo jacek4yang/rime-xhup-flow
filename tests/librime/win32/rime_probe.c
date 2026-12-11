@@ -6,7 +6,7 @@
  *
  * 覆盖仓库既有哨兵(与 tests/librime/runtime_smoke.c 同源语义):
  * 一级简码、固定词、canonical v2 PRIMARY/FIXED_FIRST 候选序,以及
- * 部署健康检查(build 产物与三方案可选)。
+ * 部署健康检查(build 产物与唯一发布方案)。
  *
  * 用法: rime_probe.exe <user_data_dir> [rime_dll]
  *   user_data_dir  真实 Rime 用户数据目录(只读访问)
@@ -191,11 +191,13 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    /* ---- 部署健康:三方案可选 ---- */
+    /* Check the public selector, not direct selection of stale files on disk. */
+    RimeSchemaList list = {0};
+    int listed = rime->get_schema_list(&list);
+    report(listed && list.size == 1 &&
+           !strcmp(list.list[0].schema_id, "xhup_flow"), "仅公开 xhup_flow", NULL);
+    if (listed) rime->free_schema_list(&list);
     report(rime->select_schema(session, "xhup_flow"), "方案可选: xhup_flow", NULL);
-    report(rime->select_schema(session, "xhup_flow_static"), "方案可选: xhup_flow_static", NULL);
-    report(rime->select_schema(session, "xhup_fullcode"), "方案可选: xhup_fullcode", NULL);
-    report(rime->select_schema(session, "xhup_flow"), "回到 xhup_flow", NULL);
 
     /* ---- 一级简码 ---- */
     expect_menu("q", "去", 1);

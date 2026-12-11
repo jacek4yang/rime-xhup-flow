@@ -180,11 +180,16 @@ fn generated_dictionary_layers_preserve_static_and_learning_boundaries() {
     ] {
         assert!(!schema.contains(duplicate), "不得注册重复原生学习写入器");
     }
-    let static_schema = fs::read_to_string(output.join("xhup_flow_static.schema.yaml")).unwrap();
-    assert!(
-        !static_schema.contains("table_translator@flow")
-            && !static_schema.contains("xhup_flow.native_tail"),
-        "静态兼容方案不得含 Flow translator 或有界 provider"
+    for retired in ["xhup_flow_static", "xhup_four_key", "xhup_fullcode"] {
+        assert!(!output.join(format!("{retired}.schema.yaml")).exists());
+    }
+    let selector = fs::read_to_string(output.join("default.custom.yaml")).unwrap();
+    assert_eq!(
+        selector
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("- schema: "))
+            .collect::<Vec<_>>(),
+        ["xhup_flow"]
     );
 
     fs::remove_dir_all(&output).unwrap();

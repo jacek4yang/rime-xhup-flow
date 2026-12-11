@@ -93,6 +93,7 @@ echo "== priority preflight(initial_quality 栅栏机制) =="
 smoke_dir="$work/smoke"
 mkdir -p "$smoke_dir"
 cp "$PACKAGE_DIR"/*.yaml "$smoke_dir/"
+cp "$SCRIPT_DIR/fixtures/xhup_flow_static.schema.yaml" "$smoke_dir/"
 if [[ -d "$PACKAGE_DIR/lua" ]]; then cp -r "$PACKAGE_DIR/lua" "$smoke_dir/"; fi
 cat > "$smoke_dir/default.custom.yaml" <<'EOF'
 patch:
