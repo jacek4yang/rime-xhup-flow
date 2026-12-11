@@ -75,7 +75,7 @@ function M.search(raw, edges_at, transition, strict)
     count = 0, serial = 0, word = false, fully_shaped = true, shaped = 0 }
   local beams = { [0] = { root } }
   local serial, truncated = 0, 0
-  local width = M.beam_width
+  local width = strict and M.beam_width * 2 or M.beam_width
   for start = 0, n - 1 do
     local beam = beams[start]
     if beam then
@@ -118,6 +118,26 @@ function M.search(raw, edges_at, transition, strict)
               -- New serials always sort behind retained nodes with the same
               -- score and count. Reject against the last retained node before
               -- probing the insertion position without a Lua comparator call.
+              local original_worst = target[target_count]
+              local can_enter = target_count < width or score > original_worst.score
+                or (score == original_worst.score and count < original_worst.count)
+              local surface = strict and admissible and can_enter
+                and ((previous.surface or "") .. edge.text) or nil
+              if surface then
+                for q, existing in ipairs(target) do
+                  -- Preserve last-word transition state, shape state and learning code
+                  -- across interior positions. The final candidate is only one surface.
+                  if existing.surface == surface and (finish == n
+                      or (existing.edge.text == edge.text and existing.edge.native_key == edge.native_key
+                        and existing.word == word and existing.fully_shaped == fully_shaped)) then
+                    if score > existing.score or (score == existing.score and count < existing.count) then
+                      table.remove(target, q)
+                      target_count = target_count - 1
+                    else admissible = false end
+                    break
+                  end
+                end
+              end
               local worst = target[target_count]
               if admissible and (target_count < width or score > worst.score
                 or (score == worst.score and count < worst.count))
@@ -139,13 +159,14 @@ function M.search(raw, edges_at, transition, strict)
                   node.previous, node.edge, node.finish = previous, edge, finish
                   node.score, node.count, node.serial = score, count, serial
                   node.word, node.fully_shaped, node.shaped = word, fully_shaped, shaped
+                  node.surface = surface
                   node.lexical = previous.lexical + edge.lexical
                   node.context = previous.context + context
                   node.compatibility = previous.compatibility + compatibility
                 else
                   node = { previous = previous, edge = edge, finish = finish,
                     score = score, count = count, serial = serial,
-                    word = word, fully_shaped = fully_shaped, shaped = shaped,
+                    word = word, fully_shaped = fully_shaped, shaped = shaped, surface = surface,
                     lexical = previous.lexical + edge.lexical,
                     context = previous.context + context,
                     compatibility = previous.compatibility + compatibility }
