@@ -20,8 +20,23 @@ retains the returned genuine native Phrase/Sentence. The original native first
 five candidates (default visible page) keep their identity and order; at most eight
 structural alternatives follow that prefix. Native quality values are unchanged,
 and all remaining native candidates retain relative order. A short native stream
-is emitted completely before alternatives. The same-text full-span filter may
-substitute a longer interpretation of the identical text, not a different word.
+is emitted completely before alternatives, with the exact-shape correction
+below. The same-text full-span filter may substitute a longer interpretation
+of the identical text, not a different word.
+
+### Exact-shape correction for default continuous input
+
+On the generated canonical profile, a full-span automatic native sentence
+may be preceded by **one** existing full-span native boundary proposal. The
+proposal must use one complete 2- or 4-key code per glyph, include at least one
+4-key glyph verified by exact dictionary lookup, and be a strict subsequence
+of the original surface. This repairs extra glyphs from accepting shape keys
+as an additional syllable, not arbitrary homophone replacement. No candidate
+is invented, the original first sentence remains immediately after the
+proposal, and candidate qualities are unchanged. A fixed/learned exact phrase
+is not an automatic sentence. Standalone 1–4 key inputs, explicit joint mode,
+incomplete spans and custom profiles without the generated index do not use
+this correction.
 
 The earlier +0.5/full-span promotion policy harmed an external wiki set: top1 fell
 from 41.13% to 33.94%, despite improved pending-prefix and bounded reachability.
@@ -37,9 +52,14 @@ Bounds per invocation:
   start to at most five lookups; unsupported/custom profiles retain the
   `128 * 31` exhaustive bound. No corpus scan or corpus copy occurs in Lua.
 - At most one full native query plus four boundary/pending-prefix queries,
-  at most two candidates inspected per extra query.
-- Preserve five original native candidates, append at most eight proposals, then
-  stream the unchanged native tail; no score sorting or base-head materialization.
+  at most two candidates inspected per extra query. The default exact-shape
+  correction may also check the four-key glyphs for up to two complete native
+  proposals, inspecting up to eight exact rows per glyph. The 128-key cap
+  bounds this to 64 four-key lookups in the worst case.
+- Retain the order and identity of all original native candidates. Except for
+  the exact-shape correction, preserve the original first five ahead of up
+  to eight proposals, then stream the native tail. No base-head materialization
+  or score sorting.
 - The separate `full_span` filter swaps same-text/start candidates only inside
   its first 32 objects, so a shorter same-text phrase does not hide the full path.
 - No file I/O, external model, network, persistent input log or Lua learning store.

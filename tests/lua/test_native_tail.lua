@@ -85,6 +85,64 @@ for size=0,12 do
   check(#originals==size,"empty/short/base stream has no losses")
   for i,c in ipairs(b) do check(originals[i]==c,"entire native relative order preserved") end
 end
+-- The opt-out from the full beam can still respect an exact shape constraint.
+-- A native requery may remove a spurious character, never invent or substitute.
+local function repair_case(base_type, base_text, proposal, attested, index, end_delta)
+  local e,b,_,_,out=fixture("nihcnzqu",10)
+  b[1].type,b[1].text,b[1]._end=base_type,base_text,18+(end_delta or 0)
+  e.edge_lengths=index and { ni="\2\4", hc="\2\3\4", nz="\2", qu="\2" } or nil
+  local current, probes, inspections = nil, 0, 0
+  e.memory.dict_lookup=function(_,code,predict,limit)
+    check(not predict and (limit==1 or limit==8),"repair dictionary uses exact lookup")
+    if limit==8 then
+      check(code=="hcnz","only four-key constraints are revalidated")
+      probes=probes+1
+    end
+    current=limit
+  end
+  e.memory.iter_dict=function()
+    local i=0
+    return function()
+      i=i+1
+      if current==1 then return i==1 and {text="edge"} or nil end
+      if i>20 then return nil end
+      inspections=inspections+1
+      return {text=(attested and i==3) and "好" or "号"}
+    end
+  end
+  local repaired
+  local queries=0
+  e.native.query=function(_,q,seg)
+    queries=queries+1
+    if queries==1 then return stream(b) end
+    if q~="ni hcnz qu" then return stream({}) end
+    repaired={text=proposal,start=seg.start,_end=seg._end,type="sentence",quality=-50}
+    return stream({repaired})
+  end
+  policy.func("nihcnzqu",{start=10,_end=18,tags={}},e)
+  return out,b,repaired,queries,probes,inspections
+end
+local shape_out, shape_base, shape, shape_calls, shape_probes, shape_visits =
+  repair_case("sentence","你好耨去","你好去",true,true)
+check(shape_out[1]==shape and shape_out[2]==shape_base[1],"exact shape restores the first choice without removing native choice")
+check(shape._end==18 and shape.quality==-50,"repair preserves native identity, raw span and quality")
+check(shape_calls<=5 and shape_probes==1 and shape_visits==3,"no extra translation, bounded exact verification")
+local shape_instances=0
+for _,item in ipairs(shape_out) do if item==shape then shape_instances=shape_instances+1 end end
+check(shape_instances==1,"promoted native object is not emitted twice")
+for _,c in ipairs({
+  {"table","你好耨去","你好去",true,true},
+  {"user_table","你好耨去","你好去",true,true},
+  {"sentence","你好耨去","你号去",true,true},
+  {"sentence","你好耨去","你好去",false,true},
+  {"sentence","你好耨去","你好去",true,false},
+  {"sentence","你好耨去","你好去",true,true,-1},
+}) do
+  local o,b,_,_,_,v=repair_case(table.unpack(c))
+  check(o[1]==b[1],"exact, partial, unverified and substitution candidates retain native first choice")
+  check(v<=8,"lookup row cap with unsupported iterator behavior")
+end
+
 local visits,lookups=counts()
 check(visits<=lookups and lookups<=#("nihcnzqu")*31,"single edge per exact lookup")
 
