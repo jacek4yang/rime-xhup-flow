@@ -31,7 +31,7 @@
 
 use crate::analysis::word_code_analysis_entries;
 use crate::char_codes::{canonical_input_char_code_entries, finalized_char_code_entries};
-use crate::technical_terms::{TECHNICAL_TERM_WEIGHT, technical_term_codes};
+use crate::technical_terms::{EDITORIAL_WEIGHT, editorial_phrase_codes};
 use crate::word_codes::canonical_extended_word_code_entries;
 
 /// 词典名称(组句词典:词条 + 两键单字音码原语)。
@@ -170,7 +170,7 @@ pub fn generate_rime_flow_dictionary() -> String {
             u32::try_from(entry.frequency_score()).unwrap_or(u32::MAX),
         ));
     }
-    add_technical_terms(&mut rows, technical_term_codes());
+    add_editorial_phrases(&mut rows, editorial_phrase_codes());
     rows.sort_by(|a, b| {
         a.1.chars()
             .count()
@@ -182,8 +182,8 @@ pub fn generate_rime_flow_dictionary() -> String {
     render_dictionary(DICTIONARY_NAME, &rows, &[], None)
 }
 
-/// 追加术语，不覆盖相同 (text, code) 的上游词条或权重。
-fn add_technical_terms(rows: &mut Vec<(String, String, u32)>, terms: &[(&str, String)]) {
+/// 追加编辑词语，不覆盖相同 (text, code) 的上游词条或权重。
+fn add_editorial_phrases(rows: &mut Vec<(String, String, u32)>, terms: &[(&str, String)]) {
     let mut missing: std::collections::HashMap<_, _> = terms
         .iter()
         .map(|(text, code)| (*text, code.as_str()))
@@ -199,7 +199,7 @@ fn add_technical_terms(rows: &mut Vec<(String, String, u32)>, terms: &[(&str, St
     rows.extend(
         missing
             .into_iter()
-            .map(|(text, code)| (text.to_owned(), code.to_owned(), TECHNICAL_TERM_WEIGHT)),
+            .map(|(text, code)| (text.to_owned(), code.to_owned(), EDITORIAL_WEIGHT)),
     );
 }
 
@@ -391,17 +391,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn technical_terms_do_not_override_an_existing_relation() {
+    fn editorial_phrases_do_not_override_an_existing_relation() {
         let mut rows = vec![("内存序".to_owned(), "nwcyxu".to_owned(), 1234)];
         let terms = [
             ("内存序", "nwcyxu".to_owned()),
             ("工具调用", "gsjudnys".to_owned()),
         ];
-        add_technical_terms(&mut rows, &terms);
+        add_editorial_phrases(&mut rows, &terms);
         assert_eq!(rows[0].2, 1234);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[1].0, "工具调用");
-        assert_eq!(rows[1].2, TECHNICAL_TERM_WEIGHT);
+        assert_eq!(rows[1].2, EDITORIAL_WEIGHT);
     }
 
     #[test]
@@ -484,7 +484,7 @@ mod tests {
             .skip_while(|line| *line != "...")
             .skip(1)
             .collect();
-        let mut added: std::collections::HashMap<_, _> = technical_term_codes()
+        let mut added: std::collections::HashMap<_, _> = editorial_phrase_codes()
             .iter()
             .map(|(term, code)| (*term, code))
             .collect();
@@ -521,7 +521,7 @@ mod tests {
             })
             .collect();
         assert_eq!(relations.len(), rows.len(), "Flow 不得有重复 (text, code)");
-        for (word, code) in technical_term_codes() {
+        for (word, code) in editorial_phrase_codes() {
             assert!(relations.contains(&(*word, code.as_str())), "{word}");
         }
         assert!(
