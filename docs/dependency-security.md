@@ -101,6 +101,23 @@ archive extraction and traversal rejection, concurrent independent-package
 compression, and minifier error propagation. Test archives contain only public
 synthetic data and are deterministic. See `tests/security/frontend-dependencies.test.cjs`.
 
+## v2.1.0 RustSec follow-up
+
+CI #645 found five vulnerability entries and two warnings in the 2.1.0 candidate.
+The updated lock selects cookie 0.18.3, serde_json 1.0.157, url 2.5.9 and rustix
+1.1.6. The existing full RustSec check, including warnings, still applies.
+
+Cargo locked chrono because serde_with can optionally use it. Feature resolution
+over the full workspace (all features and targets) found no active chrono edge.
+The repository binds a 3.22.0 serde_with copy to the exact crates.io archive
+and records all upstream file hashes and licenses. The sole manifest delta
+removes the optional chrono adapter from Cargo resolution; there is no change
+to the serde_with Rust source or behavior in XHUP’s active feature set. The
+checker rejects chrono if it returns to Cargo.lock, as well as source, local
+manifest, binding, or Trainer notice drift. This does not waive future advisories
+against the active serde_with code: the version must still be reviewed against
+upstream on every update.
+
 ## Rust — separate, not audit-cleared by the frontend result
 
 Initial `cargo audit 0.22.2` (RustSec database revision `6de4455`) reported zero

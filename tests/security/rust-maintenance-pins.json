@@ -17,6 +17,10 @@
     "inventory": "5fa200b2ce2675b27909ba725a31a0bf9ee66a8ae34419da1c5619a3458e50ac",
     "notices": {}
   },
+  "serde_with": {
+    "inventory": "10d62f41e60a07e5ac793e1006981d3fc872b8ecdd1815a06a9c2e77bee39ade",
+    "notices": {}
+  },
   "urlpattern": {
     "inventory": "02119a7f5068323481a943ff55557207fbda32248bb3095eb38f32e37cd39602",
     "notices": {}
