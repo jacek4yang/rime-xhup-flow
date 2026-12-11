@@ -105,7 +105,7 @@ function M.init(env)
   env.mixed_enabled = config:get_bool("flow/enable_mixed_words") == true
   env.mixed_search = config.get_string and config:get_string("flow/mixed_search")
   env.mixed_prefix = nil
-  if env.mixed_enabled and (env.mixed_search == "indexed" or env.mixed_search == "incremental") then
+  if env.mixed_enabled and (env.mixed_search == "indexed" or env.mixed_search == "incremental" or env.mixed_search == "frontier") then
     local index = require("xhup_flow.prefix_index")
     local ok, data = pcall(require, "xhup_flow.data.mixed_prefixes")
     if ok then
@@ -363,10 +363,24 @@ end
 
 local function joint_candidates(input, segment, env)
   local joint = require("xhup_flow.joint_decoder")
-  local provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
-    env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty, env.mixed_enabled,
-    env.mixed_prefix, env.mixed_search == "incremental")
-  local result = joint.search(input, provider, env.transition_score, env.mixed_enabled)
+  local incremental = env.mixed_search == "frontier"
+  local snapshot = incremental and env.lexical_cache and env.lexical_cache.snapshot
+  local result, stats
+  if snapshot and snapshot.raw == input then
+    result, stats = snapshot.result, snapshot.stats
+  else
+    local provider
+    provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
+      env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty,
+      env.mixed_enabled, env.mixed_prefix, env.mixed_search == "incremental", incremental)
+    result = joint.search(input, provider, env.transition_score, env.mixed_enabled)
+    if incremental and env.lexical_cache then
+      -- Only static search state. Rebuild native candidates and rescore user
+      -- history on every invocation, including lazy partial results.
+      env.lexical_cache.snapshot = {raw=input, result=result,
+        stats={lookups=0, normalization_budget=stats.normalization_budget, truncated=stats.truncated}}
+    end
+  end
   local complete_count = 0
   while complete_count < #result.paths and result.paths[complete_count + 1].finish == #input do
     complete_count = complete_count + 1
@@ -436,10 +450,20 @@ function M.func(input, segment, env)
       joint_status(env, "query_failed")
     end
   end
-  if supported and (not used_joint or env.mixed_enabled) and #input >= 3 then
+  local want_alternatives = supported and (not used_joint or env.mixed_enabled) and #input >= 3
+  local function load_alternatives()
+    if not want_alternatives then return end
+    want_alternatives = false
     local ready, candidates = pcall(alternatives, input, segment, env)
     if ready then extra = candidates
     else env.native_error = "boundary lookup failed" end
+  end
+  -- For a complete joint menu, the native-boundary alternatives are appended
+  -- after the existing head. Do not construct them until the consumer reaches
+  -- that position. Keep exact eager fallback behavior for native-only input
+  -- and when the joint candidate stream has no complete continuation.
+  if env.mixed_search ~= "frontier" or not used_joint or (#full == 0 and not pending_loader) then
+    load_alternatives()
   end
   if used_joint and env.mixed_enabled then
     joint = require("xhup_flow.joint_decoder")
@@ -471,6 +495,7 @@ function M.func(input, segment, env)
   local collected, appended = 0, false
   local function append_alternatives()
     if appended then return end
+    load_alternatives()
     if pending_loader then
       local ready, candidates = pcall(pending_loader)
       pending_loader = nil

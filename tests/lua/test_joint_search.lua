@@ -423,6 +423,36 @@ do
   end
   local _, warm = digest("abcdaa", true)
   check(warm.reused_glyph_groups and warm.reused_glyph_groups > 0, "warm query must actually reuse groups")
+  local plan_hits = 0
+  local function frontier_digest(raw, cached)
+    local provide, stats = search.lexicon(raw, owner, al, reverse_empty, bounds,
+      function(t) return -#t end, cached and memo or nil, 9000, true, index, false, cached)
+    local result = search.search(raw, provide, nil, true)
+    local all = {}
+    for _, node in ipairs(result.paths) do
+      local p = search.describe(raw, node)
+      all[#all+1] = table.concat({p.text, p.preedit, p.score, p.finish, p.tie, p.remaining,
+        p.canonical_key or '',table.concat(p.sources, ',')}, "|")
+    end
+    plan_hits = plan_hits + (stats.mixed_plan_hits or 0)
+    return table.concat(all, "\n"), stats.truncated, stats.normalization_budget, result.truncated_edges
+  end
+  local function same(raw)
+    local a, b, c, d = frontier_digest(raw, false)
+    local x, y, z, w = frontier_digest(raw, true)
+    check(a==x and b==y and c==z and d==w, "append/edit must preserve paths, budgets and tie order")
+  end
+  local sequence = "abcdaaabcdaaabcdaaabcdaaaaaaaa"
+  for pos=5,#sequence do same(sequence:sub(1,pos)) end
+  for pos=#sequence-1,5,-1 do same(sequence:sub(1,pos)) end
+  for pos=5,#sequence do
+    same(sequence:sub(1,pos) .. 'z' .. sequence:sub(pos+1))
+    same(sequence)
+  end
+  same("aaaaa")
+  same(sequence)
+  same(sequence .. "abcd")
+  check(plan_hits > 0, "test must exercise actual mixed frontier reuse")
   local provide = search.lexicon("abcdabcd", owner, al, reverse_empty, bounds, function() return -1 end,
     nil, 9000, true, index)
   local function is_terminal(at)

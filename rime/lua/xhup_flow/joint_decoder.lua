@@ -107,73 +107,71 @@ function M.search(raw, edges_at, transition, strict)
             if valid_context then
               local score = previous.score + edge.lexical + context + compatibility
               local count = previous.count + 1
-              local word = previous.word or edge.word == true
-              local fully_shaped = previous.fully_shaped and edge.glyph_exact4 == true
-              local shaped = previous.shaped + (edge.shape_evidence or 0)
-              -- A composed all-single reading is not automatically a word.
-              -- Leave individually typed characters and all-explicit full-code
-              -- runs available; do not fabricate a two-character lexical item.
-              local admissible = not strict or finish < n or count == 1 or word or fully_shaped
               serial = serial + 1
-              -- New serials always sort behind retained nodes with the same
-              -- score and count. Reject against the last retained node before
-              -- probing the insertion position without a Lua comparator call.
+              -- The second admission test can only differ after surface
+              -- deduplication, and deduplication requires can_enter.
               local original_worst = target[target_count]
-              local can_enter = target_count < width or score > original_worst.score
-                or (score == original_worst.score and count < original_worst.count)
-              local surface = strict and admissible and can_enter
-                and ((previous.surface or "") .. edge.text) or nil
-              if surface then
-                for q, existing in ipairs(target) do
-                  -- Preserve last-word transition state, shape state and learning code
-                  -- across interior positions. The final candidate is only one surface.
-                  if existing.surface == surface and (finish == n
-                      or (existing.edge.text == edge.text and existing.edge.native_key == edge.native_key
-                        and existing.word == word and existing.fully_shaped == fully_shaped)) then
-                    if score > existing.score or (score == existing.score and count < existing.count) then
-                      table.remove(target, q)
-                      target_count = target_count - 1
-                    else admissible = false end
-                    break
+              if target_count < width or score > original_worst.score
+                  or (score == original_worst.score and count < original_worst.count) then
+                local word = previous.word or edge.word == true
+                local fully_shaped = previous.fully_shaped and edge.glyph_exact4 == true
+                -- All-single splices are only valid when each glyph is explicit.
+                local admissible = not strict or finish < n or count == 1 or word or fully_shaped
+                local surface = strict and admissible
+                  and ((previous.surface or "") .. edge.text) or nil
+                if surface then
+                  for q, existing in ipairs(target) do
+                    -- Preserve last-word transition state, shape state and learning code
+                    -- across interior positions. The final candidate is only one surface.
+                    if existing.surface == surface and (finish == n
+                        or (existing.edge.text == edge.text and existing.edge.native_key == edge.native_key
+                          and existing.word == word and existing.fully_shaped == fully_shaped)) then
+                      if score > existing.score or (score == existing.score and count < existing.count) then
+                        table.remove(target, q)
+                        target_count = target_count - 1
+                      else admissible = false end
+                      break
+                    end
                   end
                 end
-              end
-              local worst = target[target_count]
-              if admissible and (target_count < width or score > worst.score
-                or (score == worst.score and count < worst.count))
-                and score > -INFINITY and score < INFINITY then
-                local position = target_count + 1
-                while position > 1 do
-                  local retained = target[position - 1]
-                  if score < retained.score or (score == retained.score and count >= retained.count) then
-                    break
+                local worst = target[target_count]
+                if admissible and (target_count < width or score > worst.score
+                  or (score == worst.score and count < worst.count))
+                  and score > -INFINITY and score < INFINITY then
+                  local shaped = previous.shaped + (edge.shape_evidence or 0)
+                  local position = target_count + 1
+                  while position > 1 do
+                    local retained = target[position - 1]
+                    if score < retained.score or (score == retained.score and count >= retained.count) then
+                      break
+                    end
+                    position = position - 1
                   end
-                  position = position - 1
+                  local node
+                  if target_count == width then
+                    -- finish > start: this beam has not expanded, so its evicted
+                    -- node cannot be an ancestor. Never recycle an expanded node.
+                    node = target[target_count]
+                    target[target_count] = nil
+                    node.previous, node.edge, node.finish = previous, edge, finish
+                    node.score, node.count, node.serial = score, count, serial
+                    node.word, node.fully_shaped, node.shaped = word, fully_shaped, shaped
+                    node.surface = surface
+                    node.lexical = previous.lexical + edge.lexical
+                    node.context = previous.context + context
+                    node.compatibility = previous.compatibility + compatibility
+                  else
+                    node = { previous = previous, edge = edge, finish = finish,
+                      score = score, count = count, serial = serial,
+                      word = word, fully_shaped = fully_shaped, shaped = shaped, surface = surface,
+                      lexical = previous.lexical + edge.lexical,
+                      context = previous.context + context,
+                      compatibility = previous.compatibility + compatibility }
+                    target_count = target_count + 1
+                  end
+                  table.insert(target, position, node)
                 end
-                local node
-                if target_count == width then
-                  -- finish > start: this beam has not expanded, so its evicted
-                  -- node cannot be an ancestor. Never recycle an expanded node.
-                  node = target[target_count]
-                  target[target_count] = nil
-                  node.previous, node.edge, node.finish = previous, edge, finish
-                  node.score, node.count, node.serial = score, count, serial
-                  node.word, node.fully_shaped, node.shaped = word, fully_shaped, shaped
-                  node.surface = surface
-                  node.lexical = previous.lexical + edge.lexical
-                  node.context = previous.context + context
-                  node.compatibility = previous.compatibility + compatibility
-                else
-                  node = { previous = previous, edge = edge, finish = finish,
-                    score = score, count = count, serial = serial,
-                    word = word, fully_shaped = fully_shaped, shaped = shaped, surface = surface,
-                    lexical = previous.lexical + edge.lexical,
-                    context = previous.context + context,
-                    compatibility = previous.compatibility + compatibility }
-                  target_count = target_count + 1
                 end
-                table.insert(target, position, node)
-              end
             end
           end
         end
@@ -235,7 +233,7 @@ function M.readonly_cache(memory, aliases, reverse)
   assert(memory.user_dict == nil and aliases.user_dict == nil, "cache must be read-only")
   return { memory = memory, aliases = aliases, reverse = reverse,
     canonical = {}, static = {}, projection = {},
-    glyph_groups = {},
+    glyph_groups = {}, mixed_plans = {},
     queue = {}, head = 1, count = 0, rows = 0, bytes = 0 }
 end
 
@@ -265,7 +263,7 @@ local function remember(shared, index, code, items, bytes, rows)
 end
 
 -- Query-local normalization budgets remain identical on cold and warm caches.
-function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty, mixed_enabled, indexed_prefix, incremental)
+function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty, mixed_enabled, indexed_prefix, incremental, reuse_plan)
   split_penalty = split_penalty or 0
   assert(finite(split_penalty) and split_penalty >= 0, "invalid shape compatibility cost")
   assert(memory.user_dict == nil and aliases.user_dict == nil, "lexical lookup must be read-only")
@@ -366,12 +364,58 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
   end
   local token_cache, prefix_cache, word_cache = {}, {}, {}
   local query_groups = {}
+  local common, plans = 0, nil
+  if reuse_plan and indexed_prefix and mixed_enabled and shared and #raw >= 5 and #raw <= M.max_input then
+    if shared.plan_index ~= indexed_prefix or shared.plan_lengths ~= lengths then
+      shared.plan_index, shared.plan_lengths = indexed_prefix, lengths
+      shared.mixed_raw, shared.mixed_plans = nil, {}
+    end
+    local previous = shared.mixed_raw or ""
+    local n = math.min(#raw, #previous)
+    while common < n and raw:byte(common + 1) == previous:byte(common + 1) do common = common + 1 end
+    plans = shared.mixed_plans
+    shared.mixed_raw = raw
+    -- A new suffix can invalidate layers that were not reached this time.
+    -- Drop them here so a later edit cannot revive an obsolete frontier.
+    for start, layers in pairs(plans) do
+      if start + 4 > common then
+        plans[start] = nil
+      else
+        for depth = #layers, 1, -1 do
+          if layers[depth].right <= common then break end
+          layers[depth] = nil
+        end
+      end
+    end
+  elseif shared and reuse_plan then
+    shared.mixed_raw, shared.mixed_plans = nil, {}
+  end
   local raw_prefix = indexed_prefix
+  -- Pure immutable prefix membership. A bounded memo is independent of
+  -- native dictionary/word-probe quotas, and owned by this schema's index.
+  if plans and shared.prefix_owner ~= raw_prefix then
+    shared.prefix_owner, shared.prefix_memo, shared.prefix_count = raw_prefix, {}, 0
+  end
   if raw_prefix then
     indexed_prefix = function(code)
       local hit = prefix_cache[code]
       if hit ~= nil then return hit end
+      local memo = plans and shared.prefix_memo
+      if memo then
+        hit = memo[code]
+        if hit ~= nil then
+          prefix_cache[code] = hit
+          return hit
+        end
+      end
       hit = raw_prefix(code)
+      if memo then
+        if shared.prefix_count == 4096 then
+          memo = {}; shared.prefix_memo, shared.prefix_count = memo, 0
+        end
+        memo[code] = hit
+        shared.prefix_count = shared.prefix_count + 1
+      end
       prefix_cache[code] = hit
       stats.prefix_probes = (stats.prefix_probes or 0) + 1
       return hit
@@ -468,8 +512,12 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     local items = lookup(memory, canonical, code, 64)
     local rows = {}
     for _, item in ipairs(items) do
-      if item.spelling == code and #mixed.characters(item.text) * 2 == #code then
-        rows[#rows + 1] = item
+      if item.spelling == code then
+        local glyphs = mixed.characters(item.text)
+        if #glyphs * 2 == #code then
+          rows[#rows + 1] = {text=item.text, weight=item.weight, id=item.id,
+            sound=item.sound, spelling=item.spelling, glyphs=glyphs}
+        end
       end
     end
     word_cache[code] = rows
@@ -581,11 +629,16 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     if mixed_enabled and total_mixed_probes > 0 then
       local steps = math.min(total_mixed_probes, mixed.max_probes)
       local budget = { left = steps }
-      for _, hit in ipairs(mixed.collect(raw, start, tokens, words, prefix, budget, stats, indexed_prefix)) do
+      local plan
+      if plans then
+        plan = plans[start] or {}
+        plans[start] = plan
+      end
+      for _, hit in ipairs(mixed.collect(raw, start, tokens, words, prefix, budget, stats, indexed_prefix, plan, common)) do
         local item = hit.item
         local benefit = math.min(hit.shape, 10) * 768
         local penalty, spans = 0, hit.path
-        local glyphs = mixed.characters(item.text)
+        local glyphs = item.glyphs
         for i = #glyphs, 1, -1 do
           local at = spans.previous.finish
           local glyph = at ~= start and primary_at(at)
