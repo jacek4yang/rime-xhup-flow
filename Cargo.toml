@@ -18,6 +18,7 @@ gtk3-macros = { path = "vendor/gtk3-macros" }
 urlpattern = { path = "vendor/urlpattern" }
 proc-macro-error2 = { path = "vendor/proc-macro-error2" }
 full_moon = { path = "vendor/full_moon" }
+serde_with = { path = "vendor/serde_with" }
 
 [workspace.package]
 edition = "2024"

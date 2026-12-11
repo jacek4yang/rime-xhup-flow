@@ -43,7 +43,9 @@
       "../../vendor/gtk3-macros/COPYRIGHT": "licenses/gtk3-macros/COPYRIGHT",
       "../../vendor/urlpattern/LICENSE": "licenses/urlpattern/LICENSE",
       "../../vendor/proc-macro-error2/LICENSE-MIT": "licenses/proc-macro-error2/LICENSE-MIT",
-      "../../vendor/proc-macro-error2/LICENSE-APACHE": "licenses/proc-macro-error2/LICENSE-APACHE"
+      "../../vendor/proc-macro-error2/LICENSE-APACHE": "licenses/proc-macro-error2/LICENSE-APACHE",
+      "../../vendor/serde_with/LICENSE-APACHE": "licenses/serde_with/LICENSE-APACHE",
+      "../../vendor/serde_with/LICENSE-MIT": "licenses/serde_with/LICENSE-MIT"
     },
     "icon": [
       "icons/32x32.png",

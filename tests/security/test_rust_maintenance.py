@@ -28,6 +28,12 @@ class SourceIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "unexpected/missing"):
             check(self.root)
 
+    def test_serde_with_manifest_mutation_is_rejected(self):
+        manifest = self.root / "vendor/serde_with/Cargo.toml"
+        manifest.write_bytes(manifest.read_bytes() + b"\n# unreviewed edit\n")
+        with self.assertRaisesRegex(AssertionError, "reviewed optional chrono removal"):
+            check(self.root)
+
     def test_removed_cargo_binding_is_rejected(self):
         cargo = self.root / "Cargo.toml"
         cargo.write_text(cargo.read_text().replace('urlpattern = { path = "vendor/urlpattern" }', ''))
@@ -37,7 +43,7 @@ class SourceIntegrityTests(unittest.TestCase):
     def test_retired_chain_cannot_return(self):
         lock = self.root / "Cargo.lock"
         original = lock.read_text()
-        for name in ("unic-common", "paste"):
+        for name in ("unic-common", "paste", "chrono"):
             with self.subTest(name=name):
                 lock.write_text(original + f'\n[[package]]\nname = "{name}"\nversion = "1.0.15"\n')
                 with self.assertRaisesRegex(AssertionError, "retired chain"):

@@ -24,6 +24,8 @@ PATCHES = {
         "src/tokenizer/structs.rs": [('// Used by serde\nfn is_usize_zero',
                                      '// Used by serde\n#[cfg(feature = "serde")]\nfn is_usize_zero')],
     },
+    # Only Cargo.toml is altered: exclude the unused optional chrono adapter.
+    "serde_with": {},
     "glib-macros": MACRO_PATCHES,
     "gtk3-macros": MACRO_PATCHES,
     "urlpattern": {
@@ -60,6 +62,12 @@ def check(root=ROOT):
         assert not any(p.is_symlink() for p in directory.rglob("*")), f"{name}: symlink"
         for relative, original_hash in upstream["files"].items():
             data = original_before_warning_fixes(f"vendor/{name}/{relative}", (directory / relative).read_bytes())
+            if name == "serde_with" and relative == "Cargo.toml":
+                assert digest(data) == "f2140a83ab6b290e1e880f7f70eaa80103fb3decf1910c71012a1b4fb3055880", (
+                    "serde_with: manifest differs from the reviewed optional chrono removal"
+                )
+                count += 1
+                continue
             for old, new in reversed(changes.get(relative, [])):
                 assert data.count(new.encode()) == 1, f"{name}/{relative}: missing exact patch"
                 data = data.replace(new.encode(), old.encode(), 1)
@@ -73,6 +81,7 @@ def check(root=ROOT):
         "glib-macros": ("LICENSE", "COPYRIGHT"),
         "gtk3-macros": ("LICENSE", "COPYRIGHT"),
         "urlpattern": ("LICENSE",),
+        "serde_with": ("LICENSE-MIT", "LICENSE-APACHE"),
         "proc-macro-error2": ("LICENSE-MIT", "LICENSE-APACHE"),
     }
     destinations = []
@@ -90,7 +99,7 @@ def check(root=ROOT):
         packages = [p for p in lock["package"] if p["name"] == name]
         assert len(packages) == 1 and "source" not in packages[0], f"{name}: lockfile not local"
     retired = {"proc-macro-error", "proc-macro-error-attr", "unic-char-property",
-               "unic-char-range", "unic-common", "unic-ucd-ident", "unic-ucd-version", "paste"}
+               "unic-char-range", "unic-common", "unic-ucd-ident", "unic-ucd-version", "paste", "chrono"}
     assert not retired.intersection(p["name"] for p in lock["package"]), "retired chain reintroduced"
     return count
 
