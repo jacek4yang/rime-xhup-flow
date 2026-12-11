@@ -155,6 +155,13 @@ fn artifact_content_matches_independent_v1_release_hashes() {
                 ),
             )
         })
+        // The exact Static schema survives as a regression control, not a product artifact.
+        .chain(std::iter::once((
+            "xhup_flow_static.schema.yaml".into(),
+            sha256_hex(include_bytes!(
+                "../../../tests/librime/fixtures/xhup_flow_static.schema.yaml"
+            )),
+        )))
         .chain(std::iter::once((
             "xhup_flow_trainer.json".into(),
             // 训练器数据集头部嵌入当前 package version(rc1 ≠ v1.0.0),

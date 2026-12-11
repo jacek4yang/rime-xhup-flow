@@ -14,7 +14,7 @@ records Filesystem, Configuration or Runtime evidence. Unknown is never PASS.
 | `contextual_decoder` | Actual contextual decoder available; a candidate reranker is not one |
 | `learning_configured` | Effective runtime learning configuration, not a similarly named ignored context switch |
 | `storage_writable` | Real isolated write/replace probe; permission bits alone are insufficient |
-| `static_fallback_usable` | Actual static scheme selection/use, not a schema filename |
+| `static_fallback_usable` | Actual fixed-code input through the same `xhup_flow` scheme without Lua, not a schema filename |
 
 Ordinary doctor is read-only. It reports file/plugin presence, leaves live facts
 Unknown, and does not write to user storage to manufacture a green capability.

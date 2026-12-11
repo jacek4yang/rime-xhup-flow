@@ -41,7 +41,7 @@ patch:
 EOF
 
 # 共享数据目录准备:复制真实 rime-prelude,但把其 default.yaml 的
-# schema_list 换成仅 XHUP 两个方案。
+# schema_list 换成唯一发布方案。
 #
 # 为什么不用用户目录 default.custom.yaml 叠加:CI 只装 rime-prelude,
 # 其 default.yaml 的 schema_list 引用 luna_pinyin 等 schema,但对应文件
@@ -63,7 +63,6 @@ mv "$work/default.yaml" "$shared_dir/default.yaml"
 cat >> "$shared_dir/default.yaml" <<'EOF'
 schema_list:
   - schema: xhup_flow
-  - schema: xhup_flow_static
 EOF
 
 echo "== 真实部署路径(rime_deployer --build,无手工词典编译) =="
@@ -126,5 +125,5 @@ cc $CFLAGS -o "$work/runtime_smoke" "$SCRIPT_DIR/runtime_smoke.c" \
   $(pkg-config --cflags --libs rime)
 echo "== 对 --build 部署的 runtime 冒烟 (xhup_flow) =="
 "$work/runtime_smoke" "$shared_dir" "$deploy_dir" xhup_flow
-echo "== 对 --build 部署的 runtime 冒烟 (xhup_flow_static) =="
-"$work/runtime_smoke" "$shared_dir" "$deploy_dir" xhup_flow_static
+test ! -e "$deploy_dir/build/xhup_flow_static.schema.yaml"
+echo "PASS production deployment did not build the test-only Static schema"

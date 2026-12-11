@@ -10,8 +10,8 @@
 #   只跑组句 + 学习会话 + userdb 导出可观察性 + 重启持久化 + 学习管理,
 #   分钟级;PR 关键路径(ci.yml)与本地定位学习/导出回归使用。
 #
-# 生成包目录必须含 xhup-cli generate rime 的全部产物(12 个 yaml,含
-# xhup_flow_static.schema.yaml 与 Flow 组句/学习词典);manifest 由
+# 生成包目录须含 xhup-cli generate rime 的所用生产产物。Static 仅取自
+# tests/librime/fixtures 并复制到临时对照部署。manifest 由
 # xhup-analyzer 的 --dump-static-menu-manifest 导出(全部 distinct 静态
 # exact code 及其完整有序菜单);xhup-cli 传入时执行学习管理
 # (export/reset/import)端到端验证。
@@ -19,15 +19,14 @@
 # 脚本在临时目录搭建隔离部署(绝不触碰真实用户 Rime 配置),依次运行:
 #
 #   1. 全静态等值审计(干净 userdb):STATIC schema 逐码捕获完整菜单,
-#      FLOW schema 逐码断言 == STATIC == manifest(证明 Flow/学习
-#      translator 在无学习数据时对全部静态 exact 菜单零影响);
+#      FLOW schema 逐码断言静态前缀(仅允许已核验的 gvyt 单码例外)；
 #   2. 组句审计:fixtures 由组句词典机械拼接(2/4/8/10 词,最长 20 字),
 #      断言句子候选出现且无 auto commit;
 #   3. 学习会话:提交 Flow 组句句子,训练 xhup_flow_user;
 #   4. 重启持久化:全新进程经 userdb 导出与菜单断言学习条目仍在且可用;
 #   5. 学习后静态审计:全部 141,138 个静态 exact code
 #      逐码断言既有候选
-#      原次序、原 top1、无可见重复(动态候选只允许追加在静态组后);
+#      原次序、原 top1、无可见重复(仅允许已核验的 gvyt 单码例外)；
 #   6. 学习管理端到端(提供 xhup-cli 时):export → reset → 学习状态
 #      消失(导出为空)→ import 到全新部署 → 学习状态恢复。
 #
@@ -125,6 +124,9 @@ prepare_deploy() {
   local dir=$1 schema_id=$2
   mkdir -p "$dir"
   cp "$PACKAGE_DIR"/*.yaml "$dir/"
+  if [[ "$schema_id" == xhup_flow_static ]]; then
+    cp "$SCRIPT_DIR/fixtures/xhup_flow_static.schema.yaml" "$dir/"
+  fi
   # 方案引用 lua_filter 时必须随包携带 lua/ 模块,否则在装有
   # librime-lua 的环境里组件创建失败会导致引擎无候选。
   if [[ -d "$PACKAGE_DIR/lua" ]]; then cp -r "$PACKAGE_DIR/lua" "$dir/"; fi
@@ -229,6 +231,7 @@ if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
   # Real literal Space with the native/default decoder. Do not count a word
   # as fixed solely because it moved somewhere into the candidate list.
   "$work/technical" "$flow_dir" "$SHARED_DATA_DIR" < "$SCRIPT_DIR/chinese_space_cases.tsv"
+  printf '规约\tgvyt\n' | "$work/technical" "$flow_dir" "$SHARED_DATA_DIR"
   if [[ "${XHUP_REPLAY_VERIFY_READONLY:-0}" == 1 ]]; then
     # Intentionally request learning on the OLD binding. Partial API backports
     # may initialize empty metadata, but must disconnect before any user update.

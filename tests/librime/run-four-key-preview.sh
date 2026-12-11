@@ -12,6 +12,7 @@ trap 'rm -rf "$work"' EXIT
 
 mkdir "$work/user"
 cp "$base"/*.yaml "$work/user/"
+cp "$script_dir/fixtures/xhup_flow_static.schema.yaml" "$work/user/"
 cp "$overlay"/*.yaml "$work/user/"
 cp -r "$shared" "$work/shared"
 awk '

@@ -199,7 +199,7 @@ struct DoctorArgs {
     /// Rime 用户数据目录
     #[arg(long)]
     user_data_dir: PathBuf,
-    /// 目标方案 (xhup_flow 或 xhup_flow_static; 缺省自适应)
+    /// 目标方案（缺省为唯一用户方案 xhup_flow）
     #[arg(long)]
     schema: Option<String>,
     /// 自定义 librime 插件目录 (覆盖系统与环境变量探测)

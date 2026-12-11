@@ -2,7 +2,7 @@
 //!
 //! 检查项:
 //! 1. 用户数据目录存在性
-//! 2. 方案文件存在性与格式 (xhup_flow.schema.yaml, xhup_flow_static.schema.yaml)
+//! 2. 用户方案文件存在性与格式 (xhup_flow.schema.yaml)
 //! 3. 核心词典文件完整性
 //! 4. Lua 运行时模块及构建期生成数据完整性
 //! 5. 平台 librime-lua 支持探测与 2.0 mandatory Lua 合同判定
@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 pub const CORE_RIME_FILES: &[&str] = &[
     "xhup_flow.schema.yaml",
     "xhup_flow.dict.yaml",
-    "xhup_flow_static.schema.yaml",
     "xhup_flow_chars.dict.yaml",
     "xhup_flow_words.dict.yaml",
     "xhup_flow_shortcuts.dict.yaml",
@@ -38,6 +37,7 @@ pub const LUA_RUNTIME_FILES: &[&str] = &[
     "lua/xhup_flow/joint_decoder.lua",
     "lua/xhup_flow/native_tail.lua",
     "lua/xhup_flow/full_span.lua",
+    "lua/xhup_flow/prefer_exact_word.lua",
     "lua/xhup_flow/init.lua",
     "lua/xhup_flow/data/quick_hints.lua",
     "lua/xhup_flow/data/native_edges.lua",
@@ -201,7 +201,7 @@ where
         }
     }
     Err(
-        "未检测到 librime-plugin-lua 插件。Debian/Ubuntu: sudo apt install librime-plugin-lua; 或改用纯静态方案 xhup_flow_static",
+        "未检测到 librime-plugin-lua 插件。Debian/Ubuntu: sudo apt install librime-plugin-lua；缺少插件时只有固定候选可用",
     )
 }
 
@@ -234,9 +234,6 @@ where
     if user_data_dir.join("xhup_flow.schema.yaml").is_file() {
         installed_schemas.push("xhup_flow".to_string());
     }
-    if user_data_dir.join("xhup_flow_static.schema.yaml").is_file() {
-        installed_schemas.push("xhup_flow_static".to_string());
-    }
 
     let mut missing_core_files = Vec::new();
     for file in CORE_RIME_FILES {
@@ -252,18 +249,17 @@ where
         }
     }
 
-    let target_schema = schema_filter.unwrap_or_else(|| {
-        if installed_schemas.contains(&"xhup_flow".to_string()) {
-            "xhup_flow"
-        } else if installed_schemas.contains(&"xhup_flow_static".to_string()) {
-            "xhup_flow_static"
-        } else {
-            "xhup_flow"
-        }
-    });
+    let target_schema = schema_filter.unwrap_or("xhup_flow");
+    let legacy = ["xhup_flow_static", "xhup_four_key", "xhup_fullcode"];
+    let legacy_found = legacy
+        .iter()
+        .any(|name| user_data_dir.join(format!("{name}.schema.yaml")).is_file());
 
     let mut messages = Vec::new();
     let mut lua_contract_ok = true;
+    if legacy_found {
+        messages.push("检测到旧 XHUP 方案文件。保留文件与学习库，备份并把方案列表改为只启用 xhup_flow，然后重新部署。".to_string());
+    }
 
     if target_schema == "xhup_flow" {
         // 主方案 mandatory Lua 合同
@@ -291,16 +287,13 @@ where
             );
         } else {
             messages.push(
-                "若无法在当前环境安装 librime-lua，请切换使用纯静态方案 xhup_flow_static。"
+                "无需更换方案；请为当前前端启用 librime-lua 并重新部署，否则连续组词不可用。"
                     .to_string(),
             );
         }
-    } else if target_schema == "xhup_flow_static" {
-        messages.push(
-            "方案 xhup_flow_static 处于纯静态零-Lua 模式，与 v1.0.0 冻结肌肉记忆完全一致。"
-                .to_string(),
-        );
-        messages.push("静态方案不需要 librime-lua 运行时支持。".to_string());
+    } else if legacy.contains(&target_schema) {
+        lua_contract_ok = false;
+        messages.push("该 XHUP 方案已退役；请使用 xhup_flow。".to_string());
     } else {
         lua_contract_ok = false;
         messages.push(format!("未知目标方案: {target_schema}"));
@@ -315,7 +308,7 @@ where
             Evidence::Filesystem,
         );
     }
-    messages.push("文件诊断不执行前端、探测写权限或证明静态回退可用；这些能力保留 Unknown，需真实运行时验收。".into());
+    messages.push("文件诊断不执行前端、探测写权限或证明缺少 Lua 时固定候选可用；这些能力保留 Unknown，需真实运行时验收。".into());
 
     Ok(DoctorReport {
         user_data_dir: user_data_dir.to_path_buf(),
@@ -374,12 +367,13 @@ mod tests {
     }
 
     #[test]
-    fn inspect_static_schema_fallback() {
+    fn inspect_legacy_static_is_not_a_current_schema() {
         let dir = create_test_dir("static");
         fs::write(dir.join("xhup_flow_static.schema.yaml"), "# static").unwrap();
         let report =
             inspect_installation_with(&dir, Some("xhup_flow_static"), None, &|_| false).unwrap();
-        assert!(report.lua_contract_ok);
+        assert!(!report.lua_contract_ok);
+        assert!(report.installed_schemas.is_empty());
 
         let _ = fs::remove_dir_all(&dir);
     }

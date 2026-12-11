@@ -6,7 +6,7 @@
 > 不变。**自 XHUP Flow v1 收口起,该方案的根目录源文件与旧发布流程
 > (`release.yml`、`VERSION`)已从 main 移除**;既有版本仍可从 GitHub
 > Releases 下载,源文件见 git 历史。新的推荐产品是 **XHUP Flow** 方案
-> (`xhup_flow` / `xhup_flow_static`)+ Trainer 训练器,见仓库根目录
+> (`xhup_flow`)+ Trainer 训练器,见仓库根目录
 > [README.md](../README.md)。
 
 # Rime 小鹤音形·全码优先

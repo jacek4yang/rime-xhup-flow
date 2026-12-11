@@ -4,7 +4,6 @@ schema:
   name: 小鹤四码 · 大词库预览
   version: "preview-1"
   dependencies:
-    - xhup_flow_static
     - xhup_flow_user
     - xhup_four_extra
 

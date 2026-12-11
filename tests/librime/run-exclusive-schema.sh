@@ -12,7 +12,13 @@ cp -a "$package/." "$work/user/"
 for schema in luna_pinyin bopomofo; do
   printf 'schema:\n  schema_id: %s\n  name: Preserved foreign schema\n  version: "1"\nengine:\n  processors: []\n  translators: []\n' "$schema" > "$work/user/$schema.schema.yaml"
 done
-printf 'var:\n  previously_selected_schema: luna_pinyin\n' > "$work/user/user.yaml"
+for retired in xhup_flow_static xhup_four_key xhup_fullcode; do
+  test ! -e "$package/$retired.schema.yaml"
+  printf 'schema:\n  schema_id: %s\n  name: Retired XHUP schema\n  version: "1"\nengine:\n  processors: []\n  translators: []\n' "$retired" > "$work/user/$retired.schema.yaml"
+done
+# Existing files and a remembered Static selection must not defeat the selector.
+printf 'var:\n  previously_selected_schema: xhup_flow_static\n' > "$work/user/user.yaml"
+find "$work/user" -maxdepth 1 -name '*.schema.yaml' -print0 | sort -z | xargs -0 sha256sum > "$work/source.sha256"
 # Simulate the non-XHUP system preset. Generated custom config must replace its
 # entire schema_list rather than append XHUP or rely on an empty clean profile.
 cp "$shared/default.yaml" "$work/user/default.yaml"
@@ -26,6 +32,8 @@ PY
 rime_deployer --build "$work/user" "$shared" "$work/user/build" > "$work/deploy.log" 2>&1 || { head -c 8000 "$work/deploy.log"; exit 1; }
 cc -std=c11 -Wall -Wextra -Werror "$here/exclusive_schema.c" $(pkg-config --cflags --libs rime) -o "$work/check"
 "$work/check" "$shared" "$work/user"
+env -u LD_PRELOAD -u XHUP_LUA_LIBRARY XHUP_EXCLUSIVE_TEST_NO_LUA=1 "$work/check" "$shared" "$work/user"
+sha256sum --quiet -c "$work/source.sha256"
 test -f "$work/user/luna_pinyin.schema.yaml"
 test -f "$work/user/bopomofo.schema.yaml"
 echo 'PASS foreign schema files preserved while excluded from the selector'

@@ -449,7 +449,7 @@ pub fn render_markdown(manifest: &AcceptanceManifest) -> String {
         ("oov_reachability", "OOV 组合可达"),
         ("context_ranker_neutrality", "context_ranker 默认态中性"),
         ("joint_decoder_neutrality", "joint_decoder 默认态中性"),
-        ("static_fallback", "xhup_flow_static 回退"),
+        ("static_fallback", "xhup_flow 无 Lua 时固定码仍可输入"),
         ("trainer_lifecycle", "Trainer 生命周期"),
         ("privacy", "隐私(无遥测/本地状态)"),
     ];

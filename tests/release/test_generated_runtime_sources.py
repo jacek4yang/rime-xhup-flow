@@ -97,7 +97,7 @@ class RuntimeSourceBinding(unittest.TestCase):
             verify(self.package, ROOT, self.reference)
 
     def test_symlink_is_not_an_artifact_even_if_bytes_match(self):
-        relative = Path("xhup_flow_static.schema.yaml")
+        relative = Path("xhup_flow.schema.yaml")
         (self.package / relative).unlink()
         (self.package / relative).symlink_to(self.reference.directory / relative)
         with self.assertRaises(ValueError):
