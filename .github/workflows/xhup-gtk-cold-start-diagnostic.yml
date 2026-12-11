@@ -1,0 +1,97 @@
+name: XHUP GTK cold-start diagnostic
+
+on:
+  push:
+    branches: [test/xhup-gtk-cold-start-v210]
+    paths: [.github/workflows/xhup-gtk-cold-start-diagnostic.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  gtk:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PRODUCT_SHA: e1ab16cd78edcdae1da2d65c0291dd46b96ff4ee
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - name: Check out sealed candidate source, not diagnostic branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: e1ab16cd78edcdae1da2d65c0291dd46b96ff4ee
+          persist-credentials: false
+
+      - name: Install distro GTK3/Fcitx5/Rime and isolated X11 tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-dev fcitx5 fcitx5-modules fcitx5-module-xorg fcitx5-frontend-gtk3 \
+            fcitx5-rime librime-plugin-lua rime-prelude \
+            dbus-daemon dbus-bin fonts-noto-cjk xvfb xauth xdotool x11-xkb-utils
+          mkdir -p "$RUNNER_TEMP/xhup-gtk-evidence"
+          {
+            git rev-parse HEAD
+            uname -m
+            cat /etc/os-release
+            dpkg-query -W fcitx5 fcitx5-frontend-gtk3 fcitx5-rime libgtk-3-0t64 librime-plugin-lua xvfb
+            dpkg -l 'librime1*'
+          } > "$RUNNER_TEMP/xhup-gtk-evidence/platform.txt"
+
+      - name: Generate production Rime payload at exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+          test -z "$(git status --porcelain)"
+          cargo run --locked -p xhup-cli -- generate rime --output "$RUNNER_TEMP/xhup-gtk-generated"
+
+      - name: Replay default and cold-start keys in actual GTK3
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/xhup-gtk-evidence"
+          package="$RUNNER_TEMP/xhup-gtk-generated"
+          run_case() {
+            local label=$1
+            shift
+            local rc=0
+            python3 tests/librime/run_gtk_fcitx.py --package "$package" \
+              --output "$base/$label" --prefix /usr --trace-input "$@" \
+              > "$base/$label.console.log" 2>&1 || rc=$?
+            printf '%s\t%s\n' "$label" "$rc" >> "$base/results.tsv"
+            if [ "$rc" -ne 0 ]; then tail -40 "$base/$label.console.log"; fi
+            return "$rc"
+          }
+          fail=0
+          run_case regular-default || fail=1
+          run_case original-cold-default --cold-control-burst || fail=1
+          run_case buffered-cold-default-1 --buffered-control-burst || fail=1
+          run_case buffered-cold-default-2 --buffered-control-burst || fail=1
+          # Comparison arm only. Never use sync results to override a default failure.
+          run_case buffered-sync-control --buffered-control-burst --sync-mode || :
+          cat "$base/results.tsv"
+          exit "$fail"
+
+      - name: Retain source identity, results, synthetic key traces and actual screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gtk-cold-start-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/xhup-gtk-evidence/platform.txt
+            ${{ runner.temp }}/xhup-gtk-evidence/results.tsv
+            ${{ runner.temp }}/xhup-gtk-evidence/*.console.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/identity.json
+            ${{ runner.temp }}/xhup-gtk-evidence/*/result.json
+            ${{ runner.temp }}/xhup-gtk-evidence/*/fcitx.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/gtk.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/input-events.tsv
+            ${{ runner.temp }}/xhup-gtk-evidence/*/dbus-input.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/screen-*.png
