@@ -279,12 +279,35 @@ local function joint_status(env, status)
   env.engine.context:set_property("xhup_flow_joint_decoder_status", status)
 end
 
+local function probe_legacy_tables(env, aliases, joint)
+  local canonical, aliased = false, false
+  env.memory:dict_lookup("ni", false, 1)
+  for row in env.memory:iter_dict() do
+    if row.text == "你" and row.code then
+      local decoded = joint.decode(env.memory, row.code)
+      local id = row.code:print()
+      assert(#decoded == 1 and decoded[1] == "ni" and id:match("^%d+$"))
+      assert(env.reverse:lookup("你"):match("%f[%w]ni!" .. id .. "!"))
+      canonical = true
+      break
+    end
+  end
+  aliases:dict_lookup("ni", false, 1)
+  for row in aliases:iter_dict() do if row.text == "你" then aliased = true; break end end
+  assert(canonical and aliased, "legacy exact tables unavailable")
+end
+
 local function prepare_joint(env)
   if env.joint_ready ~= nil then return env.joint_ready end
   env.joint_ready = false
   local ready = pcall(function()
     local config = env.engine.schema.config
-    assert(env.edge_lengths and env.memory and env.memory.user_dict == nil and env.memory.dict.loaded)
+    assert(env.edge_lengths and env.memory and env.memory.user_dict == nil)
+    local legacy = env.memory.dict == nil and type(env.memory.decode) == "function"
+    if not legacy then
+      assert(env.memory.dict and env.memory.dict.loaded)
+      assert(type(env.memory.dict.decode) == "function")
+    end
     assert(config:get_bool("flow_aliases/enable_user_dict") == false)
     assert(config:get_string("flow_aliases/dictionary") == "xhup_flow")
     assert(not config:get_list("flow_aliases/packs"))
@@ -292,19 +315,32 @@ local function prepare_joint(env)
     assert(not prism or prism == "xhup_flow")
     assert(type(DictEntry) == "function" and type(Phrase) == "function"
       and type(ReverseDb) == "function")
-    assert(type(env.memory.lang_name) == "string" and env.memory.lang_name ~= ""
-      and env.native.lang_name == env.memory.lang_name)
-    assert(type(env.memory.dict.name) == "string"
-      and env.native.dict.name == env.memory.dict.name and env.native.dict.loaded)
+    if not legacy then
+      assert(type(env.memory.lang_name) == "string" and env.memory.lang_name ~= ""
+        and env.native.lang_name == env.memory.lang_name)
+      assert(type(env.memory.dict.name) == "string"
+        and env.native.dict.name == env.memory.dict.name and env.native.dict.loaded)
+    else
+      -- The old binding cannot expose loaded/name. Validate the configured
+      -- dictionary and run a real exact lookup + ID round-trip below.
+      assert(env.native.lang_name == nil and env.native.user_dict == nil)
+      assert(config:get_string("flow_readonly/dictionary") == "xhup_flow_user")
+      assert(not config:get_list("flow_readonly/packs"))
+      local lookup_prism = config:get_string("flow_readonly/prism")
+      assert(not lookup_prism or lookup_prism == "xhup_flow_user")
+    end
     local joint = require("xhup_flow.joint_decoder")
     local lexical, transition, split_penalty = joint.scorer(nil, config:get_string("flow/joint_model_id"))
     local aliases = Memory(env.engine, env.engine.schema, "flow_aliases")
-    assert(aliases.user_dict == nil and aliases.dict.loaded)
+    assert(aliases.user_dict == nil)
+    if not legacy then assert(aliases.dict and aliases.dict.loaded) end
     env.aliases = aliases
     env.reverse = ReverseDb("build/xhup_flow_alias_projection.reverse.bin")
-    assert(type(env.memory.dict.decode) == "function")
     local identity = config:get_string("flow/alias_index_id")
     assert(identity and #identity == 64 and env.reverse:lookup("__xhup_alias_identity__") == identity)
+    -- Check the actual tables and reverse projection when loaded/name is
+    -- not exposed by the binding. A missing capability does not waive identity.
+    if legacy then probe_legacy_tables(env, aliases, joint) end
     env.lexical_cache = joint.readonly_cache(env.memory, aliases, env.reverse)
     env.lexical_score, env.transition_score = lexical, transition
     env.primary_full_code_split_penalty = split_penalty
@@ -427,7 +463,8 @@ function M.func(input, segment, env)
   local first = true
   local joint
   local function emit(candidate)
-    if first and env.learning_status and env.learning_status ~= "ready" and env.learning_status ~= "off" then
+    if first and env.learning_status and env.learning_status ~= "ready" and env.learning_status ~= "off"
+      and env.engine.context:get_option("debug_candidate_annotations") then
       candidate.comment = (candidate.comment or "") .. "〔学习暂停: " .. env.learning_status .. "〕"
     end
     first = false

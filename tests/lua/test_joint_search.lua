@@ -453,6 +453,15 @@ do
   same(sequence)
   same(sequence .. "abcd")
   check(plan_hits > 0, "test must exercise actual mixed frontier reuse")
+  -- Rime 1.10's bundled 2023 Lua exposes decode on Memory, not Memory.dict.
+  local native_dict = owner.dict
+  owner.dict = nil
+  function owner:decode(c) return native_dict:decode(c) end
+  local l1, l2, l3, l4 = frontier_digest(sequence, true)
+  owner.dict, owner.decode = native_dict, nil
+  local n1, n2, n3, n4 = frontier_digest(sequence, true)
+  check(l1==n1 and l2==n2 and l3==n3 and l4==n4,
+    "old direct Memory.decode has the same exact candidates and quotas")
   local provide = search.lexicon("abcdabcd", owner, al, reverse_empty, bounds, function() return -1 end,
     nil, 9000, true, index)
   local function is_terminal(at)

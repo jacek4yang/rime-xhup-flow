@@ -262,6 +262,15 @@ local function remember(shared, index, code, items, bytes, rows)
   shared.rows, shared.bytes = shared.rows + rows, shared.bytes + bytes
 end
 
+-- Older bundled librime-lua exposes the same native ID decoder directly
+-- on Memory. Use that binding, not guessed IDs or approximate code matches.
+function M.decode(memory, code)
+  if memory.dict and type(memory.dict.decode) == "function" then
+    return memory.dict:decode(code)
+  end
+  return memory:decode(code)
+end
+
 -- Query-local normalization budgets remain identical on cold and warm caches.
 function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty, mixed_enabled, indexed_prefix, incremental, reuse_plan)
   split_penalty = split_penalty or 0
@@ -301,7 +310,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
       local id = native_code and native_code:print() or nil
       if owner ~= memory or id:match("^%d+$") then
         if id and id ~= last_id then
-          local decoded = memory.dict:decode(native_code)
+          local decoded = M.decode(memory, native_code)
           assert(#decoded == 1 and type(decoded[1]) == "string"
             and decoded[1]:match("^[a-z]+$"), "invalid canonical spelling")
           spelling, last_id = decoded[1], id
@@ -333,7 +342,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
         local entry = DictEntry()
         local native_code = entry.code
         native_code:push(id)
-        local decoded = memory.dict:decode(native_code)
+        local decoded = M.decode(memory, native_code)
         assert(#decoded == 1 and decoded[1] == code, "stale canonical projection ID")
       end
       items[#items + 1] = { text = text, spelling = code, id = id,
@@ -719,7 +728,10 @@ end
 
 -- Real Phrase identity; the sole writer receives the ordinary native commit.
 function M.candidate(path, memory, language, quality)
-  assert(memory.user_dict == nil and memory.lang_name == language, "native language/readonly mismatch")
+  assert(memory.user_dict == nil and
+    ((memory.lang_name ~= nil and memory.lang_name == language)
+      or (language == nil and memory.dict == nil and type(memory.decode) == "function")),
+    "native language/readonly mismatch")
   local entry = native_entry(path)
   local phrase = Phrase(memory, "phrase", path.start, path.finish, entry)
   phrase.preedit, phrase.quality = path.preedit, quality

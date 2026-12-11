@@ -32,7 +32,7 @@ clients: Weasel (Windows), Squirrel (macOS), Fcitx5-Rime / IBus-Rime
 | `lua/xhup_flow/data/quick_hints.lua` | 简码提示数据(生成器产出) |
 | `lua/xhup_flow/native_tail.lua` / `full_span.lua` | 有界原生边界候选与同文候选跨度处理 |
 | `lua/xhup_flow/context_ranker.lua` / `user_memory.lua` | 可选会话内上下文；不写按键日志或 TSV |
-| `lua/xhup_flow/joint_decoder.lua` | 有界多路径编码/文本搜索与真实 Native Phrase 构造；联合搜索开关默认关闭，需通过独立质量门禁后才能作为默认策略 |
+| `lua/xhup_flow/joint_decoder.lua` | 有界多路径编码/文本搜索与真实 Native Phrase 构造；同一方案可切换原生或联合组词 |
 | `lua/xhup_flow/data/native_edges.lua` | 从实际规范词典生成的前缀/码长投影 |
 | `lua/xhup_flow/data/joint_scores.lua` | 规范字词频及许可允许的 KDConv 上下文评分数据 |
 | `lua/xhup_flow/data/build_info.lua` / `xhup_flow.runtime-manifest.json` | 构建策略、工具、输入及完整产物身份 |
@@ -44,6 +44,9 @@ clients: Weasel (Windows), Squirrel (macOS), Fcitx5-Rime / IBus-Rime
 - 主方案 `xhup_flow` 需要具有相应 API 的 `librime-lua`。客户端版本名本身不能证明
   `TableTranslator`、字典查询及有界学习所需 API 可用；较旧插件可能只读降级。
   `xhup-cli doctor` 区分文件/配置证据与未知的实时能力，不能替代逐键与重启测试。
+- Ubuntu 24.04 的 librime 1.10.0 与发行版 Lua 插件（git20230917）支持此方案的
+  联合音形输入。若插件未提供安全的本地学习接口，只暂停学习，不关闭联合组词。
+  默认候选不显示内部状态码；可开启「调试注释」查看。
 - 无可用 Lua 插件时，当前方案仍能提供固定码表候选；连续组词需要修好插件后重新部署，
   不要切换到另一套 XHUP。
 - 本包完全遵循零 `rime.lua` 架构, 绝不触碰用户 `lua/` 目录下 `lua/xhup_flow/` 以外的任何文件。
