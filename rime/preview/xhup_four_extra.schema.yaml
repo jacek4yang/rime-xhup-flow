@@ -1,0 +1,14 @@
+# Rime deploy-only schema; not a selectable input profile.
+---
+schema:
+  schema_id: xhup_four_extra
+  name: 小鹤四码扩展（编译用）
+  version: "preview-1"
+engine:
+  translators:
+    - table_translator
+translator:
+  dictionary: xhup_four_extra
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: false
