@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use crate::technical_terms::technical_term_codes;
+use crate::technical_terms::editorial_phrase_codes;
 use crate::{
     canonical_extended_word_code_entries, canonical_fixed_first_shortcut_entries,
     canonical_input_char_code_entries, canonical_level1_shortcuts,
@@ -90,7 +90,7 @@ fn index() -> &'static Index {
             .iter()
             .map(|entry| (entry.word().to_string(), entry.code().to_string()))
             .chain(
-                technical_term_codes()
+                editorial_phrase_codes()
                     .iter()
                     .map(|(term, code)| ((*term).to_owned(), code.clone())),
             )

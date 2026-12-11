@@ -226,6 +226,9 @@ if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
     "$SCRIPT_DIR/technical_term_codes.tsv" > "$work/technical.tsv"
   test "$(wc -l < "$work/technical.tsv")" -eq 6
   "$work/technical" "$flow_dir" "$SHARED_DATA_DIR" < "$work/technical.tsv"
+  # Real literal Space with the native/default decoder. Do not count a word
+  # as fixed solely because it moved somewhere into the candidate list.
+  "$work/technical" "$flow_dir" "$SHARED_DATA_DIR" < "$SCRIPT_DIR/chinese_space_cases.tsv"
   if [[ "${XHUP_REPLAY_VERIFY_READONLY:-0}" == 1 ]]; then
     # Intentionally request learning on the OLD binding. Partial API backports
     # may initialize empty metadata, but must disconnect before any user update.

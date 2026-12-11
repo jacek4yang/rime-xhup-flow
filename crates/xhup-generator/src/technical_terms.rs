@@ -1,4 +1,4 @@
-//! 项目自有的计算机术语，使用已有两键音码；不新增读音、单字或简码。
+//! 项目自有的计算机术语和中文短语，仅使用已有两键音码。
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -7,12 +7,13 @@ use xhup_core::{XhupHanzi, XhupInputSyllable};
 
 use crate::char_codes::finalized_char_code_entries;
 
-const SOURCE: &str = include_str!("../../../data/words/technical_terms.tsv");
+const TECHNICAL: &str = include_str!("../../../data/words/technical_terms.tsv");
+const CHINESE: &str = include_str!("../../../data/words/chinese_phrase_chunks.tsv");
 
 /// 编辑权重，不是语料频率；不上调静态层或既有词条。
-pub(crate) const TECHNICAL_TERM_WEIGHT: u32 = 64;
+pub(crate) const EDITORIAL_WEIGHT: u32 = 64;
 
-pub(crate) fn technical_term_codes() -> &'static [(&'static str, String)] {
+pub(crate) fn editorial_phrase_codes() -> &'static [(&'static str, String)] {
     static TERMS: OnceLock<Vec<(&'static str, String)>> = OnceLock::new();
     TERMS.get_or_init(|| {
         let primitives = finalized_char_code_entries()
@@ -20,7 +21,17 @@ pub(crate) fn technical_term_codes() -> &'static [(&'static str, String)] {
             .filter(|entry| entry.code().len() == 2)
             .map(|entry| (entry.hanzi().as_char(), entry.code().to_string()))
             .collect();
-        parse_terms(SOURCE, &primitives).expect("technical_terms.tsv 必须使用已有规范音码")
+        let mut rows =
+            parse_terms(TECHNICAL, &primitives).expect("technical_terms.tsv 必须使用已有规范音码");
+        rows.extend(
+            parse_terms(CHINESE, &primitives)
+                .expect("chinese_phrase_chunks.tsv 必须使用已有规范音码"),
+        );
+        let mut forms = BTreeSet::new();
+        for (text, _) in &rows {
+            assert!(forms.insert(*text), "编辑词表间词形重复：{text}");
+        }
+        rows
     })
 }
 
@@ -37,7 +48,7 @@ fn parse_terms<'a>(
         let (term, reading) = line.split_once('\t').ok_or_else(|| fail("需要两列 TSV"))?;
         let length = term.chars().count();
         if !(3..=8).contains(&length) || reading.split(' ').count() != length {
-            return Err(fail("只收录三至八字术语，每字对应一个拼音"));
+            return Err(fail("只收录三至八字词语，每字对应一个拼音"));
         }
         if terms.last().is_some_and(|(previous, _)| *previous >= term) {
             return Err(fail("词条须按词形严格升序且不能重复"));
