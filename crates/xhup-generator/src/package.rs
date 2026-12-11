@@ -109,6 +109,7 @@ fn render_template(
     index_id: Option<&str>,
     model_id: Option<&str>,
     alias_id: Option<&str>,
+    mixed_prefix_id: Option<&str>,
 ) -> Result<String, LuaBuildError> {
     let mut rendered = String::with_capacity(template.len());
     let mut rest = template;
@@ -117,6 +118,7 @@ fn render_template(
     let mut indexes = 0;
     let mut models = 0;
     let mut aliases = 0;
+    let mut mixed_prefix_ids = 0;
     while let Some(start) = rest.find("{{") {
         rendered.push_str(&rest[..start]);
         rest = &rest[start + 2..];
@@ -144,6 +146,10 @@ fn render_template(
                 aliases += 1;
                 rendered.push_str(alias_id.expect("matched alias projection placeholder"));
             }
+            "MIXED_PREFIX_INDEX_ID" if mixed_prefix_id.is_some() => {
+                mixed_prefix_ids += 1;
+                rendered.push_str(mixed_prefix_id.expect("matched prefix identity"));
+            }
             unknown => {
                 return Err(LuaBuildError::new(
                     name,
@@ -159,6 +165,7 @@ fn render_template(
         || indexes != usize::from(index_id.is_some())
         || models != usize::from(model_id.is_some())
         || aliases != usize::from(alias_id.is_some())
+        || mixed_prefix_ids != usize::from(mixed_prefix_id.is_some())
         || rendered.contains("}}")
     {
         return Err(LuaBuildError::new(
@@ -215,6 +222,7 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
     let (native_edges, index_id) =
         crate::rime_flow::generate_native_edge_index([&flow_dictionary, &learn_dictionary])?;
     let (joint_scores, model_id) = crate::joint_scores::generate(&flow_dictionary)?;
+    let (mixed_prefixes, mixed_prefix_id) = crate::mixed_prefix_index::generate(&flow_dictionary)?;
     let shortcuts = generate_rime_shortcut_dictionary();
     let characters = generate_rime_char_dictionary();
     let word_shortcuts = generate_rime_word_shortcut_dictionary();
@@ -237,10 +245,12 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
         Some(&index_id),
         Some(&model_id),
         Some(&alias_id),
+        Some(&mixed_prefix_id),
     )?;
     let dictionary = render_template(
         DICTIONARY_TEMPLATE,
         RIME_DICTIONARY_FILENAME,
+        None,
         None,
         None,
         None,
@@ -253,11 +263,13 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
         None,
         None,
         None,
+        None,
     )?;
     let learn_wrapper = render_template(
         DICT_COMPILE_WRAPPER_TEMPLATE,
         RIME_LEARN_WRAPPER_SCHEMA_FILENAME,
         Some(crate::rime_flow::LEARN_DICTIONARY_NAME),
+        None,
         None,
         None,
         None,
@@ -269,8 +281,9 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
         None,
         None,
         None,
+        None,
     )?;
-    let lua_modules = compile_runtime(&[&schema], &native_edges, &joint_scores)?;
+    let lua_modules = compile_runtime(&[&schema], &native_edges, &joint_scores, &mixed_prefixes)?;
     let mut artifacts = vec![
         RimeArtifact {
             filename: "default.custom.yaml",
@@ -454,7 +467,9 @@ mod tests {
             ("version: {{VERSION}}\nschema: {{SCHEMA_ID}}", None),
             ("version: {{VERSION}}", Some("xhup_flow")),
         ] {
-            assert!(render_template(source, "fixture.yaml", schema, None, None, None).is_err());
+            assert!(
+                render_template(source, "fixture.yaml", schema, None, None, None, None).is_err()
+            );
         }
     }
 }

@@ -29,6 +29,7 @@ mod joint_scores;
 pub mod knowledge;
 mod lua_build;
 mod lua_hints;
+mod mixed_prefix_index;
 mod merged_ranking;
 mod package;
 mod primary_shortcuts;

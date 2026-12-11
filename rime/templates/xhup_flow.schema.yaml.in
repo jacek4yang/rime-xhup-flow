@@ -157,6 +157,8 @@ flow_readonly:
 
 flow:
   enable_mixed_words: true
+  mixed_prefix_index_id: "{{MIXED_PREFIX_INDEX_ID}}"
+  mixed_search: incremental
   # Native tick-based update quota. Exhaustion pauses learning, never typing;
   # reset/import is explicit, and no second Lua persistence ledger is used.
   learning_max_updates: 65536

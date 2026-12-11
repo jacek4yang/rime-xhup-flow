@@ -18,7 +18,7 @@ local function fits(text, prev)
   return true
 end
 
-function M.collect(raw, start, tokens_at, lookup, could_extend, budget, trace)
+function M.collect(raw, start, tokens_at, lookup, could_extend, budget, trace, indexed_prefix)
   local frontier, out, seen = { { finish = start, depth = 0, sound = "", shape = 0, one = 0 } }, {}, {}
   for depth = 1, M.max_chars do
     local nexts, unique = {}, {}
@@ -28,7 +28,10 @@ function M.collect(raw, start, tokens_at, lookup, could_extend, budget, trace)
           glyphs = t.glyphs, previous = p, shape = p.shape + t.shape, one = p.one + t.one }
         -- Different glyph restrictions or previous cuts are not equivalent.
         local key = item.sound .. ":" .. item.finish .. ":" .. t.span .. ":" .. (p.identity or "")
-        if not unique[key] then
+        -- For indexed search, discard impossible sound prefixes *before*
+        -- taking the bounded shortlist. Never use frequency to delete a
+        -- dictionary prefix; exact glyph checks still follow at word ends.
+        if not unique[key] and (not indexed_prefix or indexed_prefix(item.sound)) then
           item.identity, unique[key] = key, true
           nexts[#nexts + 1] = item
         end
@@ -57,7 +60,7 @@ function M.collect(raw, start, tokens_at, lookup, could_extend, budget, trace)
         end
       end
       if state.finish < #raw and (depth == 1 or (state.shape == 0 and state.one == 0)
-          or could_extend(state.sound, budget)) then
+          or indexed_prefix or could_extend(state.sound, budget)) then
         frontier[#frontier + 1] = state
       end
     end

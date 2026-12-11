@@ -235,33 +235,37 @@ function M.readonly_cache(memory, aliases, reverse)
   assert(memory.user_dict == nil and aliases.user_dict == nil, "cache must be read-only")
   return { memory = memory, aliases = aliases, reverse = reverse,
     canonical = {}, static = {}, projection = {},
+    glyph_groups = {},
     queue = {}, head = 1, count = 0, rows = 0, bytes = 0 }
 end
 
-local function remember(shared, index, code, items)
-  local bytes = #code
-  for _, item in ipairs(items) do
-    bytes = bytes + #item.text + #(item.sound or "") + #(item.spelling or "")
+local function remember(shared, index, code, items, bytes, rows)
+  if not bytes then
+    bytes = #code
+    for _, item in ipairs(items) do
+      bytes = bytes + #item.text + #(item.sound or "") + #(item.spelling or "")
+    end
   end
-  if #items > CACHE_ROWS or bytes > CACHE_BYTES then return end
-  while shared.count >= CACHE_ENTRIES or shared.rows + #items > CACHE_ROWS
+  rows = rows or #items
+  if rows > CACHE_ROWS or bytes > CACHE_BYTES then return end
+  while shared.count >= CACHE_ENTRIES or shared.rows + rows > CACHE_ROWS
     or shared.bytes + bytes > CACHE_BYTES do
     local old = shared.queue[shared.head]
     old.index[old.code] = nil
     shared.queue[shared.head] = nil
     shared.head = shared.head % CACHE_ENTRIES + 1
     shared.count = shared.count - 1
-    shared.rows, shared.bytes = shared.rows - #old.items, shared.bytes - old.bytes
+    shared.rows, shared.bytes = shared.rows - old.rows, shared.bytes - old.bytes
   end
   local tail = (shared.head + shared.count - 1) % CACHE_ENTRIES + 1
-  shared.queue[tail] = { index = index, code = code, items = items, bytes = bytes }
+  shared.queue[tail] = { index = index, code = code, items = items, bytes = bytes, rows = rows }
   index[code] = items
   shared.count = shared.count + 1
-  shared.rows, shared.bytes = shared.rows + #items, shared.bytes + bytes
+  shared.rows, shared.bytes = shared.rows + rows, shared.bytes + bytes
 end
 
 -- Query-local normalization budgets remain identical on cold and warm caches.
-function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty, mixed_enabled)
+function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_penalty, mixed_enabled, indexed_prefix, incremental)
   split_penalty = split_penalty or 0
   assert(finite(split_penalty) and split_penalty >= 0, "invalid shape compatibility cost")
   assert(memory.user_dict == nil and aliases.user_dict == nil, "lexical lookup must be read-only")
@@ -361,46 +365,82 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     return best
   end
   local token_cache, prefix_cache, word_cache = {}, {}, {}
+  local query_groups = {}
+  local raw_prefix = indexed_prefix
+  if raw_prefix then
+    indexed_prefix = function(code)
+      local hit = prefix_cache[code]
+      if hit ~= nil then return hit end
+      hit = raw_prefix(code)
+      prefix_cache[code] = hit
+      stats.prefix_probes = (stats.prefix_probes or 0) + 1
+      return hit
+    end
+  end
+  local function glyph_groups(code, n)
+    local saved = query_groups[code]
+    if saved then return saved end
+    -- Replay query-local canonical/alias lookup ordering even with reuse.
+    -- Later word probes/normalization are allowed to observe only these
+    -- query-local lookups, not whether immutable groups were cached.
+    local native_rows, alias_rows
+    if n == 1 then
+      alias_rows = lookup(aliases, static, code, 12)
+    else
+      local native_lengths = lengths[code:sub(1, 2)] or ""
+      if native_lengths:find(string.char(n), 1, true) then
+        native_rows = lookup(memory, canonical, code, 64)
+        if n >= 3 then alias_rows = lookup(aliases, static, code, 12) end
+      end
+    end
+    local memo = incremental and shared and shared.glyph_groups
+    if memo and memo[code] then
+      stats.reused_glyph_groups = (stats.reused_glyph_groups or 0) + 1
+      query_groups[code] = memo[code]
+      return query_groups[code]
+    end
+    local groups = {}
+    local count, bytes = 0, #code
+    local function offered(item, sound)
+      if not sound or not sound:match("^[a-z][a-z]$") or #mixed.characters(item.text) ~= 1 then return end
+      local glyphs = groups[sound] or {}
+      if not glyphs[item.text] then
+        bytes, count = bytes + #item.text + #sound, count + 1
+      end
+      glyphs[item.text], groups[sound] = true, glyphs
+    end
+    if n == 1 then
+      for _, item in ipairs(alias_rows) do
+        if #mixed.characters(item.text) == 1 then
+          for _, spelling in ipairs(projected_rows(item.text)) do
+            if spelling.id and #spelling.spelling == 2 then offered(item, spelling.sound) end
+          end
+        end
+      end
+    elseif native_rows then
+      local sound = code:sub(1, 2)
+      for _, item in ipairs(native_rows) do
+        if item.spelling == code then offered(item, sound) end
+      end
+      for _, item in ipairs(alias_rows or {}) do offered(item, sound) end
+    end
+    local readings, result = {}, {}
+    for reading in pairs(groups) do readings[#readings + 1] = reading end
+    table.sort(readings)
+    for _, reading in ipairs(readings) do
+      result[#result + 1] = { sound = reading, glyphs = groups[reading] }
+    end
+    query_groups[code] = result
+    if memo then remember(shared, memo, code, result, bytes, count) end
+    return result
+  end
   local function tokens(start)
     if token_cache[start] then return token_cache[start] end
     local edges = {}
     for n = 1, math.min(4, #raw - start) do
       local code = raw:sub(start + 1, start + n)
-      local groups = {}
-      local function offered(item, sound)
-        if not sound or not sound:match("^[a-z][a-z]$") then return end
-        if #mixed.characters(item.text) ~= 1 then return end
-        local glyphs = groups[sound] or {}
-        glyphs[item.text], groups[sound] = true, glyphs
-      end
-      if n == 1 then
-        for _, item in ipairs(lookup(aliases, static, code, 12)) do
-          if #mixed.characters(item.text) == 1 then
-            for _, spelling in ipairs(projected_rows(item.text)) do
-              if spelling.id and #spelling.spelling == 2 then offered(item, spelling.sound) end
-            end
-          end
-        end
-      else
-        local native_lengths = lengths[code:sub(1, 2)] or ""
-        if native_lengths:find(string.char(n), 1, true) then
-          for _, item in ipairs(lookup(memory, canonical, code, 64)) do
-            if item.spelling == code then offered(item, code:sub(1, 2)) end
-          end
-          -- Projection is not required for exact frozen glyph codes: shape and
-          -- reading are already encoded in the exact static lookup.
-          if n >= 3 then
-            for _, item in ipairs(lookup(aliases, static, code, 12)) do
-              offered(item, code:sub(1, 2))
-            end
-          end
-        end
-      end
-      local readings = {}
-      for reading in pairs(groups) do readings[#readings + 1] = reading end
-      table.sort(readings)
-      for _, reading in ipairs(readings) do
-        edges[#edges + 1] = { sound = reading, glyphs = groups[reading], finish = start + n,
+      for _, item in ipairs(glyph_groups(code, n)) do
+        edges[#edges + 1] = { sound = item.sound, glyphs = item.glyphs, finish = start + n,
           span = n, shape = math.max(0, n - 2), one = n == 1 and 1 or 0 }
       end
     end
@@ -418,7 +458,10 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
   end
   local function words(code, budget)
     if word_cache[code] then return word_cache[code] end
-    if not canonical[code] and not (shared and shared.canonical[code]) then
+    -- Only reuse work already charged by this query. A warm session must
+    -- not change the search frontier by skipping a logical probe.
+    if indexed_prefix and not indexed_prefix(code) then return {} end
+    if not canonical[code] then
       if budget.left <= 0 then return {} end
       budget.left = budget.left - 1
     end
@@ -470,8 +513,9 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
       local cache = (split and prepared.split or prepared.plain)[source]
       local displaces_tail = final_glyph and start < final_start and start + #code == #raw
         and text:sub(-#final_glyph) ~= final_glyph
+      local final_shape = final_glyph and start == final_start and #code == 4 and text == final_glyph
       local cache_key = key .. (displaces and ":strong" or "") .. (internal_cost and ":" .. internal_cost or "")
-        .. (displaces_tail and ":tail" or "")
+        .. (displaces_tail and ":tail" or "") .. (final_shape and ":final" or "")
       local edge = cache[cache_key]
       if not edge then
         local lexical = fallback_score or score(text, weight, sound)
@@ -481,7 +525,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
           lexical = lexical, compatibility = -(split and split_penalty or 0) - (internal_cost or 0)
             - (displaces_tail and split_penalty or 0),
           source = source, native_key = native_key,
-          final_shape = final_glyph and start == final_start and #code == 4 and text == final_glyph,
+          final_shape = final_shape,
           word = #mixed.characters(text) > 1,
           glyph_exact4 = #code == 4 and #mixed.characters(text) == 1,
           shape_evidence = shape or (#mixed.characters(text) == 1 and math.max(0, #code - 2) or 0) }
@@ -510,7 +554,8 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     -- PRIMARY includes five-key spellings; it is not restricted to four keys.
     for length = 1, math.min(5, remaining) do
       local code = raw:sub(start + 1, start + length)
-      for _, item in ipairs(lookup(aliases, static, code, 8)) do
+      for ordinal, item in ipairs(lookup(aliases, static, code, 12)) do
+        if ordinal > 8 then break end
         if not seen[code .. "\0" .. item.text] then
           local canonical_item = exact_text(item.text)
           if canonical_item then
@@ -536,7 +581,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     if mixed_enabled and total_mixed_probes > 0 then
       local steps = math.min(total_mixed_probes, mixed.max_probes)
       local budget = { left = steps }
-      for _, hit in ipairs(mixed.collect(raw, start, tokens, words, prefix, budget, stats)) do
+      for _, hit in ipairs(mixed.collect(raw, start, tokens, words, prefix, budget, stats, indexed_prefix)) do
         local item = hit.item
         local benefit = math.min(hit.shape, 10) * 768
         local penalty, spans = 0, hit.path

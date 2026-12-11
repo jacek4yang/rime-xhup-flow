@@ -396,6 +396,44 @@ do
   check(short.compatibility == 0, "a four-key word alias is not evidence of a primary full character")
 end
 
+-- Previous and new input use the same glyph relations but (start,finish)
+-- moves. Retain neither a stale terminal shape bonus nor altered budgets.
+do
+  local owner = dictionary({
+    ab = {native_entry("甲", 1)}, abcd = {native_entry("甲", 2)},
+    aa = {native_entry("乙", 3)}, abaa = {native_entry("甲乙", 4)},
+  })
+  local al = dictionary({abcd={native_entry("甲", 2)}})
+  local reverse_empty = {lookup=function() return "" end}
+  local bounds = {ab="\2\4",aa="\2"}
+  local index = function(s) return s=="ab" or s=="aa" or s=="abaa" end
+  local memo = search.readonly_cache(owner, al, reverse_empty)
+  local function digest(raw, use_cache)
+    local provide, stats = search.lexicon(raw, owner, al, reverse_empty, bounds,
+      function() return -1 end, memo, 9000, true, index, use_cache)
+    local result = {}
+    for _, node in ipairs(search.search(raw, provide, nil, true).paths) do
+      local p = search.describe(raw, node)
+      result[#result+1] = table.concat({p.text, p.preedit, p.score, p.finish}, "|")
+    end
+    return table.concat(result, "\n"), stats
+  end
+  for _, raw in ipairs({"abcdabcd", "abcdaa", "abcda", "abdaa", "abcdaa", "abcdabcd"}) do
+    check(digest(raw, false)==digest(raw, true), "incremental reuse cannot alter output")
+  end
+  local _, warm = digest("abcdaa", true)
+  check(warm.reused_glyph_groups and warm.reused_glyph_groups > 0, "warm query must actually reuse groups")
+  local provide = search.lexicon("abcdabcd", owner, al, reverse_empty, bounds, function() return -1 end,
+    nil, 9000, true, index)
+  local function is_terminal(at)
+    for _, e in ipairs(provide(at)) do
+      if e.keys=="abcd" and e.text=="甲" then return e.final_shape end
+    end
+    error("missing exact four-key glyph")
+  end
+  check(not is_terminal(0) and is_terminal(4), "terminal bonus is position-specific in prepared edge cache")
+end
+
 local stale_model = {identity="old", policy="joint-frequency-context-shape-v3",
   primary_full_code_split_penalty=9544, total_reward=0, characters_packed="", transitions_packed=""}
 check(not pcall(search.scorer, stale_model, "new"), "a cached model from another deployment cannot score candidates")

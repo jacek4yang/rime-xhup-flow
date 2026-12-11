@@ -103,6 +103,15 @@ function M.init(env)
   end
   local config = env.engine.schema.config
   env.mixed_enabled = config:get_bool("flow/enable_mixed_words") == true
+  env.mixed_search = config.get_string and config:get_string("flow/mixed_search")
+  env.mixed_prefix = nil
+  if env.mixed_enabled and (env.mixed_search == "indexed" or env.mixed_search == "incremental") then
+    local index = require("xhup_flow.prefix_index")
+    local ok, data = pcall(require, "xhup_flow.data.mixed_prefixes")
+    if ok then
+      env.mixed_prefix = index.open(data, config:get_string("flow/mixed_prefix_index_id"))
+    end
+  end
   env.ranking_policy = (config.get_string and config:get_string("flow/ranking_policy"))
     or "native-prefix-v1"
   -- Probe callback/disconnect on a READ-ONLY object first. Distro backports can
@@ -184,7 +193,7 @@ function M.fini(env)
   env.primary_full_code_split_penalty = nil
   env.joint_ready = nil
   env.lexical_cache = nil
-  env.ranking_policy, env.mixed_enabled = nil, nil
+  env.ranking_policy, env.mixed_enabled, env.mixed_prefix, env.mixed_search = nil, nil, nil, nil
 end
 
 local function plans(input, env)
@@ -355,7 +364,8 @@ end
 local function joint_candidates(input, segment, env)
   local joint = require("xhup_flow.joint_decoder")
   local provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
-    env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty, env.mixed_enabled)
+    env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty, env.mixed_enabled,
+    env.mixed_prefix, env.mixed_search == "incremental")
   local result = joint.search(input, provider, env.transition_score, env.mixed_enabled)
   local complete_count = 0
   while complete_count < #result.paths and result.paths[complete_count + 1].finish == #input do
