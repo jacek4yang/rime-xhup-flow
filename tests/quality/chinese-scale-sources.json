@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "purpose": "read-only scale check for pure Chinese typing; no source text in production, repo, or distributed test fixture",
+  "opencc": {
+    "version": "1.1.9",
+    "package": "Debian trixie opencc/libopencc1.1 1.1.9+ds1-1+deb13u1 (compiled conversion dictionaries)",
+    "configuration_url": "https://raw.githubusercontent.com/BYVoid/OpenCC/ver.1.1.9/data/config/t2s.json",
+    "sha256": {
+      "t2s.json": "b818534194f27c2d95f01001edb0a5ec49b9050119892cb30a0504bb202cc07c",
+      "TSCharacters.ocd2": "85291e0173e972bbca58c848fb90b3bb41c79674cb61a75645e01bd884ad5927",
+      "TSPhrases.ocd2": "eea69e525e01b8475a1b1ad45f78f25e5aa78986305f185ef6f85e11f5325387"
+    }
+  },
+  "sources": [
+    {
+      "id": "gsdsimp",
+      "filename": "gsdsimp.conllu",
+      "revision": "9b1fc1d388b8f4ac7cf12a704995618571454b80",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Chinese-GSDSimp/9b1fc1d388b8f4ac7cf12a704995618571454b80/zh_gsdsimp-ud-train.conllu",
+      "sha256": "9074cc5dc86dc2a65d8c135a7feac97170321e4f73e629ef261f6b9fabd358da",
+      "license_scope": "CC BY-SA 4.0 (annotations); underlying Wikipedia text has separate attribution",
+      "normalization": "already simplified",
+      "fixture_sha256": "c7b9658efc954423da2f88f378b43af1ecaa612da45a2139a1aa00dc5cc67ed3"
+    },
+    {
+      "id": "hk",
+      "filename": "zh_hk-ud-test.conllu",
+      "revision": "f73de89bef893fa55661aa3f4864010b4c1b8fc3",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Chinese-HK/f73de89bef893fa55661aa3f4864010b4c1b8fc3/zh_hk-ud-test.conllu",
+      "sha256": "36c6c1d3bf12b1495f020a733a2ce5dbcf0a15adc73bf4d049d2a1cec83971ca",
+      "license_scope": "CC BY-SA 4.0 treebank; subtitle and official-record provenance documented by upstream",
+      "normalization": "opencc-t2s",
+      "fixture_sha256": "c18497500675414f8cc5e140e5cb03f5ac8d7de1fd711334dbcdfb63754e70d2",
+      "metadata_url": "https://github.com/UniversalDependencies/UD_Chinese-HK/blob/f73de89bef893fa55661aa3f4864010b4c1b8fc3/README.md",
+      "metadata_sha256": "d94f7a80d7061c9d8e781c00cca018e1338f00275cffd74039a0afc067f7d8a0"
+    }
+  ]
+}

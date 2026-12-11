@@ -1,0 +1,299 @@
+{
+  "after": "e485a560a6de7c0adfb5ca4126b177b7864d5931",
+  "before": "7f885bb52f3bb6866328b5f726051074aa7401f8",
+  "corpora": {
+    "gsdsimp": {
+      "after": {
+        "correct_below_first": 2,
+        "correct_on_first_page": 2966,
+        "edit_failures": 0,
+        "input_failures": 0,
+        "no_menu": 0,
+        "space_exact": 2964,
+        "space_left_composition": 0
+      },
+      "before": {
+        "correct_below_first": 2,
+        "correct_on_first_page": 2966,
+        "edit_failures": 0,
+        "input_failures": 0,
+        "no_menu": 0,
+        "space_exact": 2964,
+        "space_left_composition": 0
+      },
+      "by_length": {
+        "17-32": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 185,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 185,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 185,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 185,
+            "space_left_composition": 0
+          },
+          "cases": 1397,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        },
+        "33-64": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 0,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 0,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 0,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 0,
+            "space_left_composition": 0
+          },
+          "cases": 24,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        },
+        "5-8": {
+          "after": {
+            "correct_below_first": 1,
+            "correct_on_first_page": 1660,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 1659,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 1,
+            "correct_on_first_page": 1660,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 1659,
+            "space_left_composition": 0
+          },
+          "cases": 3966,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        },
+        "9-16": {
+          "after": {
+            "correct_below_first": 1,
+            "correct_on_first_page": 1121,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 1120,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 1,
+            "correct_on_first_page": 1121,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 1120,
+            "space_left_composition": 0
+          },
+          "cases": 4304,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        }
+      },
+      "cases": 9691,
+      "fixture": {
+        "characters": 106210,
+        "counts": {
+          "boundary_non_hanzi": 17554,
+          "contiguous_runs": 16717,
+          "eligible_cases": 9691,
+          "excluded_duplicate": 144,
+          "excluded_reading_attestation": 77,
+          "excluded_run_length": 6882,
+          "excluded_transliteration": 2968,
+          "sentences": 3997,
+          "tokens": 98616
+        },
+        "fixture_sha256": "c7b9658efc954423da2f88f378b43af1ecaa612da45a2139a1aa00dc5cc67ed3"
+      },
+      "gained_exact_space": 0,
+      "lost_exact_space": 0
+    },
+    "hk": {
+      "after": {
+        "correct_below_first": 0,
+        "correct_on_first_page": 503,
+        "edit_failures": 0,
+        "input_failures": 0,
+        "no_menu": 0,
+        "space_exact": 503,
+        "space_left_composition": 0
+      },
+      "before": {
+        "correct_below_first": 0,
+        "correct_on_first_page": 503,
+        "edit_failures": 0,
+        "input_failures": 0,
+        "no_menu": 0,
+        "space_exact": 503,
+        "space_left_composition": 0
+      },
+      "by_hk_genre": {
+        "film_subtitles": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 264,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 264,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 264,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 264,
+            "space_left_composition": 0
+          },
+          "cases": 486,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        },
+        "legislative_proceedings": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 239,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 239,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 239,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 239,
+            "space_left_composition": 0
+          },
+          "cases": 548,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        }
+      },
+      "by_length": {
+        "17-32": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 11,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 11,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 11,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 11,
+            "space_left_composition": 0
+          },
+          "cases": 77,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        },
+        "5-8": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 336,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 336,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 336,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 336,
+            "space_left_composition": 0
+          },
+          "cases": 552,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        },
+        "9-16": {
+          "after": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 156,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 156,
+            "space_left_composition": 0
+          },
+          "before": {
+            "correct_below_first": 0,
+            "correct_on_first_page": 156,
+            "edit_failures": 0,
+            "input_failures": 0,
+            "no_menu": 0,
+            "space_exact": 156,
+            "space_left_composition": 0
+          },
+          "cases": 405,
+          "gained_exact_space": 0,
+          "lost_exact_space": 0
+        }
+      },
+      "cases": 1034,
+      "fixture": {
+        "characters": 9608,
+        "counts": {
+          "boundary_non_hanzi": 1766,
+          "contiguous_runs": 1745,
+          "eligible_cases": 1034,
+          "excluded_duplicate": 37,
+          "excluded_reading_attestation": 8,
+          "excluded_run_length": 674,
+          "excluded_transliteration": 160,
+          "sentences": 1004,
+          "tokens": 9874
+        },
+        "fixture_sha256": "c18497500675414f8cc5e140e5cb03f5ac8d7de1fd711334dbcdfb63754e70d2"
+      },
+      "gained_exact_space": 0,
+      "lost_exact_space": 0
+    }
+  },
+  "librime_lua": "68f9c364a2d25a04c7d4794981d7c796b05ab627",
+  "protocol": "same Chinese code sequence, literal Space and complete exact commit",
+  "rime": "1.13.1",
+  "scope": "Linux Rime API, new learning-off test deployment, simplified Chinese, five candidates per page; not product/UI acceptance"
+}
