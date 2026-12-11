@@ -330,7 +330,7 @@ local function prepare_joint(env)
       assert(not lookup_prism or lookup_prism == "xhup_flow_user")
     end
     local joint = require("xhup_flow.joint_decoder")
-    local lexical, transition, split_penalty = joint.scorer(nil, config:get_string("flow/joint_model_id"))
+    local lexical, transition, split_penalty, row = joint.scorer(nil, config:get_string("flow/joint_model_id"))
     local aliases = Memory(env.engine, env.engine.schema, "flow_aliases")
     assert(aliases.user_dict == nil)
     if not legacy then assert(aliases.dict and aliases.dict.loaded) end
@@ -342,7 +342,7 @@ local function prepare_joint(env)
     -- not exposed by the binding. A missing capability does not waive identity.
     if legacy then probe_legacy_tables(env, aliases, joint) end
     env.lexical_cache = joint.readonly_cache(env.memory, aliases, env.reverse)
-    env.lexical_score, env.transition_score = lexical, transition
+    env.lexical_score, env.transition_score, env.transition_row = lexical, transition, row
     env.primary_full_code_split_penalty = split_penalty
   end)
   if ready then
@@ -409,7 +409,7 @@ local function joint_candidates(input, segment, env)
     provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
       env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty,
       env.mixed_enabled, env.mixed_prefix, env.mixed_search == "incremental", incremental)
-    result = joint.search(input, provider, env.transition_score, env.mixed_enabled)
+    result = joint.search(input, provider, env.transition_score, env.mixed_enabled, env.transition_row)
     if incremental and env.lexical_cache then
       -- Only static search state. Rebuild native candidates and rescore user
       -- history on every invocation, including lazy partial results.

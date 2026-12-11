@@ -12,7 +12,7 @@ v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 
 ## 发布验收范围
 
-当前开发版本为 **2.1.0-rc.1**；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+当前开发版本为 **2.1.0-rc.2**；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
 中实际发布的附件才是可下载构建。本次不继承 v2.0.0 的历史平台验收豁免。
 
 RC 不等于全平台成熟正式版。正式发布必须对当前版本的准确安装包字节重新验收；

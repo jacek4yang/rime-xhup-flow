@@ -4,6 +4,10 @@ local M = { max_input = 128, beam_width = 8,
   max_edge = 32, max_edges = 256, max_pending = 7 }
 local mixed = require("xhup_flow.mixed_words")
 local LOG_Q10 = 1024 / math.log(2)
+local utf8_len = utf8 and utf8.len
+local function count_glyphs(text)
+  return (utf8_len and utf8_len(text)) or #mixed.characters(text)
+end
 
 -- Packed projection row: "\3 key \2 item \1 item ... \3 next-key ...".
 -- Keys (sounds, words, "<s>") never contain the control delimiters, so a
@@ -35,6 +39,15 @@ function M.scorer(data, identity)
   local scale = LOG_Q10
   local offset = math.log(100000000) * scale - data.total_reward
   local character_rows, transition_rows = {}, {}
+  local function transition_row(previous)
+    local key = previous and previous.text or "<s>"
+    local row = transition_rows[key]
+    if row == nil then
+      row = packed_row(data.transitions_packed, key) or false
+      transition_rows[key] = row
+    end
+    return row
+  end
   return function(text, weight, sound)
     local row = character_rows[sound]
     if row == nil then
@@ -45,14 +58,9 @@ function M.scorer(data, identity)
     if character then return character end
     return math.floor(weight * scale + offset)
   end, function(previous, edge)
-    local key = previous and previous.text or "<s>"
-    local row = transition_rows[key]
-    if row == nil then
-      row = packed_row(data.transitions_packed, key) or false
-      transition_rows[key] = row
-    end
+    local row = transition_row(previous)
     return row and row[edge.text] or 0
-  end, data.primary_full_code_split_penalty
+  end, data.primary_full_code_split_penalty, transition_row
 end
 
 local INFINITY = math.huge
@@ -66,7 +74,7 @@ end
 -- supplies a contextual score. Callbacks are deterministic and must not mutate
 -- retained edges.
 -- start/finish are zero-based raw-key offsets, never virtual query offsets.
-function M.search(raw, edges_at, transition, strict)
+function M.search(raw, edges_at, transition, strict, transition_row)
   local n = #raw
   if n == 0 or n > M.max_input or raw:find("[^a-z]") then
     return { paths = {}, reason = "unsupported_input", truncated_edges = 0 }
@@ -80,6 +88,11 @@ function M.search(raw, edges_at, transition, strict)
     local beam = beams[start]
     if beam then
       local edges = edges_at(start)
+      local rows
+      if transition_row and #edges > 0 then
+        rows = {}
+        for j=1,#beam do rows[j] = transition_row(beam[j].edge) end
+      end
       truncated = truncated + math.max(0, #edges - M.max_edges)
       local last_keys, finish, valid_keys
       for i = 1, math.min(#edges, M.max_edges) do
@@ -99,8 +112,22 @@ function M.search(raw, edges_at, transition, strict)
           local last_previous, context, valid_context
           for j = 1, #beam do
             local previous = beam[j]
+            -- At this offset, the incoming beam is sorted by score. If even
+            -- the maximum possible score here is strictly below the score of
+            -- the last retained node, no later predecessor can enter.
+            -- Strict comparison leaves tie-breaking and dedup untouched.
+            -- joint_scores.rs caps all generated transition rewards at 2048.
+            if rows and target_count == width and
+                previous.score + edge.lexical + 2048 + compatibility < target[width].score then
+              serial = serial + #beam - j + 1
+              break
+            end
             if j == 1 or previous.edge ~= last_previous then
-              context = transition and transition(previous.edge, edge) or 0
+              if rows then
+                context = rows[j] and rows[j][edge.text] or 0
+              else
+                context = transition and transition(previous.edge, edge) or 0
+              end
               valid_context = finite(context)
               last_previous = previous.edge
             end
@@ -315,8 +342,10 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
             and decoded[1]:match("^[a-z]+$"), "invalid canonical spelling")
           spelling, last_id = decoded[1], id
         end
-        items[#items + 1] = { text = entry.text, weight = entry.weight,
-          id = id and tonumber(id) or nil, sound = sound, spelling = spelling }
+        local text = entry.text
+        items[#items + 1] = { text = text, weight = entry.weight,
+          id = id and tonumber(id) or nil, sound = sound, spelling = spelling,
+          glyph_count = count_glyphs(text) }
       end
       -- Only eight accepted rows form lexical edges. Alias eligibility uses the
       -- separately verified 64-row projection, not this materialized shortlist.
@@ -446,7 +475,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
         if n >= 3 then alias_rows = lookup(aliases, static, code, 12) end
       end
     end
-    local memo = incremental and shared and shared.glyph_groups
+    local memo = (incremental or reuse_plan) and shared and shared.glyph_groups
     if memo and memo[code] then
       stats.reused_glyph_groups = (stats.reused_glyph_groups or 0) + 1
       query_groups[code] = memo[code]
@@ -455,7 +484,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     local groups = {}
     local count, bytes = 0, #code
     local function offered(item, sound)
-      if not sound or not sound:match("^[a-z][a-z]$") or #mixed.characters(item.text) ~= 1 then return end
+      if not sound or not sound:match("^[a-z][a-z]$") or item.glyph_count ~= 1 then return end
       local glyphs = groups[sound] or {}
       if not glyphs[item.text] then
         bytes, count = bytes + #item.text + #sound, count + 1
@@ -464,7 +493,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     end
     if n == 1 then
       for _, item in ipairs(alias_rows) do
-        if #mixed.characters(item.text) == 1 then
+        if item.glyph_count == 1 then
           for _, spelling in ipairs(projected_rows(item.text)) do
             if spelling.id and #spelling.spelling == 2 then offered(item, spelling.sound) end
           end
@@ -519,6 +548,10 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
       budget.left = budget.left - 1
     end
     local items = lookup(memory, canonical, code, 64)
+    if items.mixed_rows then
+      word_cache[code] = items.mixed_rows
+      return items.mixed_rows
+    end
     local rows = {}
     for _, item in ipairs(items) do
       if item.spelling == code then
@@ -529,6 +562,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
         end
       end
     end
+    items.mixed_rows = rows
     word_cache[code] = rows
     return rows
   end
@@ -539,7 +573,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     local lens = lengths[code:sub(1, 2)] or ""
     if #code == 4 and split_penalty > 0 and lens:find("\4", 1, true) then
       local first = lookup(aliases, static, code, 12)[1]
-      if first and #mixed.characters(first.text) == 1 then
+      if first and first.glyph_count == 1 then
         for _, item in ipairs(lookup(memory, canonical, code, 64)) do
           if item.text == first.text then primary_seen[start] = item.text; return item.text end
         end
@@ -575,6 +609,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
         .. (displaces_tail and ":tail" or "") .. (final_shape and ":final" or "")
       local edge = cache[cache_key]
       if not edge then
+        local glyph_count = count_glyphs(text)
         local lexical = fallback_score or score(text, weight, sound)
         if not finite(lexical) then return end
         edge = { keys = code, text = text,
@@ -583,9 +618,9 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
             - (displaces_tail and split_penalty or 0),
           source = source, native_key = native_key,
           final_shape = final_shape,
-          word = #mixed.characters(text) > 1,
-          glyph_exact4 = #code == 4 and #mixed.characters(text) == 1,
-          shape_evidence = shape or (#mixed.characters(text) == 1 and math.max(0, #code - 2) or 0) }
+          word = glyph_count > 1,
+          glyph_exact4 = #code == 4 and glyph_count == 1,
+          shape_evidence = shape or (glyph_count == 1 and math.max(0, #code - 2) or 0) }
         if prepared_count < 1024 then
           cache[cache_key] = edge
           prepared_count = prepared_count + 1

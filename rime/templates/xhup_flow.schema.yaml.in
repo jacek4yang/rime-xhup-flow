@@ -41,9 +41,9 @@ switches:
   - name: quick_hint
     reset: 1
     states: [关闭提示, 简码提示]
-  # 同一个方案内可临时恢复原生组句；默认使用联合候选生成。
+  # 预发布可在同一个方案内启用联合组句；性能门禁通过前不默认开启。
   - name: joint_decoder
-    reset: 1
+    reset: 0
     states: [原生组句, 联合组句]
   # 候选注释调试模式:开 = 在注释中输出明确可信的元数据标签([S], [USR])。
   - name: debug_candidate_annotations

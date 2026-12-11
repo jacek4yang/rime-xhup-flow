@@ -98,33 +98,22 @@ function M.collect(raw, start, tokens_at, lookup, could_extend, budget, trace, i
       local state = nexts[i]
       if depth >= 2 and (state.shape > 0 or state.one > 0) then
         local code = raw:sub(start + 1, state.finish)
-        local seen
-        for _, w in ipairs(lookup(state.sound, budget)) do
-          local matched
-          if not seen or not seen[w.text] then
-            local matches = may_reuse and state.matches
-            if matches then matched = matches[w.text] end
-            if matched == nil then
-              matched = fits(w, state)
-              if may_reuse then
-                if not matches then
-                  matches = {}; state.matches = matches
-                  state.match_count = 0
-                end
-                -- Never retain arbitrary custom lookup output.
-                if state.match_count < 24 then
-                  matches[w.text] = matched
-                  state.match_count = state.match_count + 1
-                end
-              end
+        local rows = lookup(state.sound, budget)
+        local hits = may_reuse and state.last_rows == rows and state.last_hits
+        if not hits and #rows > 0 then
+          hits = {}
+          local seen = {}
+          for _, w in ipairs(rows) do
+            if not seen[w.text] and fits(w, state) then
+              seen[w.text] = true
+              hits[#hits+1] = w
             end
           end
-          if matched then
-            if not seen then seen = {} end
-            seen[w.text] = true
-            out[#out + 1] = { code = code, item = w, shape = state.shape, one = state.one, path = state }
-            if #out == M.max_edges then return out end
-          end
+          if may_reuse then state.last_rows, state.last_hits = rows, hits end
+        end
+        for _, w in ipairs(hits or {}) do
+          out[#out + 1] = { code = code, item = w, shape = state.shape, one = state.one, path = state }
+          if #out == M.max_edges then return out end
         end
       end
       if state.finish < #raw and (depth == 1 or (state.shape == 0 and state.one == 0)
