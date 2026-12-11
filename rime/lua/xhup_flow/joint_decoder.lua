@@ -54,11 +54,6 @@ function M.scorer(data, identity)
   end, data.primary_full_code_split_penalty
 end
 
-local function better(score, count, serial, other)
-  return score > other.score or (score == other.score and
-    (count < other.count or (count == other.count and serial < other.serial)))
-end
-
 local INFINITY = math.huge
 local function finite(value)
   return type(value) == "number" and value == value
@@ -112,10 +107,19 @@ function M.search(raw, edges_at, transition)
               local score = previous.score + edge.lexical + context + compatibility
               local count = previous.count + 1
               serial = serial + 1
-              if (target_count < width or better(score, count, serial, target[target_count]))
-                and finite(score) then
+              -- New serials always sort behind retained nodes with the same
+              -- score and count. Reject against the last retained node before
+              -- probing the insertion position without a Lua comparator call.
+              local worst = target[target_count]
+              if (target_count < width or score > worst.score
+                or (score == worst.score and count < worst.count))
+                and score > -INFINITY and score < INFINITY then
                 local position = target_count + 1
-                while position > 1 and better(score, count, serial, target[position - 1]) do
+                while position > 1 do
+                  local retained = target[position - 1]
+                  if score < retained.score or (score == retained.score and count >= retained.count) then
+                    break
+                  end
                   position = position - 1
                 end
                 local node

@@ -84,6 +84,36 @@ end
 local ties = { edge("ab", "词", -2), edge("a", "字", -1), edge("b", "符", -1) }
 local tied = describe("ab", search.search("ab", provider("ab", ties)), 2)
 check(tied[1].text == "词" and tied[2].text == "字符", "equal scores prefer fewer edges deterministically")
+do
+  -- A full beam must keep the earliest offers among equal score/edge count.
+  -- A later equal score with fewer edges is still allowed to replace one.
+  local same = {}
+  for i = 1, search.beam_width + 2 do same[i] = edge("a", "同" .. i, -1) end
+  local equal_runs = describe("a", search.search("a", provider("a", same)), 1)
+  check(#equal_runs == search.beam_width, "equal scores do not enlarge the beam")
+  for i, path in ipairs(equal_runs) do
+    check(path.text == "同" .. i and path.tie == i, "exact tie preserves original offer order")
+  end
+  local routes = {edge("a", "甲", 0), edge("b", "乙", 0),
+    edge("abc", "简", 0), edge("d", "终", 0)}
+  for i = 1, search.beam_width + 2 do routes[#routes + 1] = edge("cd", "尾" .. i, 0) end
+  local end_paths = describe("abcd", search.search("abcd", provider("abcd", routes)), 4)
+  check(end_paths[1].text == "简终" and end_paths[1].node.count == 2
+    and end_paths[1].tie > end_paths[2].tie,
+    "a later equal score with fewer edges replaces an earlier path in a full beam")
+  check(end_paths[#end_paths].text == "甲乙尾" .. (search.beam_width - 1),
+    "equal score and count do not evict earlier offers from a full beam")
+end
+do
+  local overflow = {edge("a", "大", 1e308), edge("b", "溢", 1e308), edge("ab", "稳", 0)}
+  local paths = describe("ab", search.search("ab", provider("ab", overflow)), 2)
+  check(#paths == 1 and paths[1].text == "稳",
+    "summing finite positive terms can overflow and must not enter the beam")
+  local underflow = {edge("a", "低", -1e308), edge("b", "溢", -1e308), edge("ab", "稳", 0)}
+  paths = describe("ab", search.search("ab", provider("ab", underflow)), 2)
+  check(#paths == 1 and paths[1].text == "稳",
+    "summing finite negative terms can overflow and must not enter the beam")
+end
 local bad = { edge("a", "无效", 0/0), edge("a", "无穷", math.huge), edge("b", "错码", 100), edge("", "空", 100), edge("a", "有效", -1) }
 local valid = describe("a", search.search("a", function() return bad end), 1)
 check(#valid == 1 and valid[1].text == "有效", "invalid weights and nonmatching or empty edges cannot enter a path")
