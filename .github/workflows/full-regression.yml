@@ -32,8 +32,14 @@ jobs:
             rust-librime-${{ runner.os }}-
       - name: librime 与固定 Lua 插件
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          set -euo pipefail
+          # Ubuntu runners may preload unrelated APT feeds. Both the index
+          # refresh and install read only the runner's signed Ubuntu sources.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -r "$ubuntu_sources"
+          apt_sources=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends \
             librime-dev librime-bin rime-prelude pkg-config librime-plugin-lua \
             lua5.4 liblua5.4-dev libopencc-dev libgoogle-glog-dev libboost-dev \
             libmarisa-dev libyaml-cpp-dev libx11-dev darts
@@ -98,8 +104,14 @@ jobs:
           path: /tmp/native-audit-input
       - name: 安装同基座运行时与同字节 Lua 插件
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          set -euo pipefail
+          # Ubuntu runners may preload unrelated APT feeds. Both the index
+          # refresh and install read only the runner's signed Ubuntu sources.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -r "$ubuntu_sources"
+          apt_sources=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends \
             librime-dev librime-bin rime-prelude pkg-config librime-plugin-lua lua5.4
           plugin=$(dpkg -L librime-plugin-lua | grep '/librime-lua.so$')
           test -n "$plugin"
