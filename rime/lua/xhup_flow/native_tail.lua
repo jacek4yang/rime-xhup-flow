@@ -1,5 +1,5 @@
 -- One native learning owner; read-only lexical providers share its syllable IDs.
--- Opt-in joint search preserves overlapping key/text paths and native Phrase
+-- Joint search preserves overlapping key/text paths and native Phrase
 -- identity. Unsupported APIs/configuration retain the bounded legacy planner.
 -- Static exact-code priority is enforced by the unchanged primary translator.
 local M = { MAX_INPUT = 128, MAX_EDGE = 32, HEAD = 5, CANDIDATES_PER_QUERY = 2,
@@ -102,6 +102,16 @@ function M.init(env)
     return
   end
   local config = env.engine.schema.config
+  env.mixed_enabled = config:get_bool("flow/enable_mixed_words") == true
+  env.mixed_search = config.get_string and config:get_string("flow/mixed_search")
+  env.mixed_prefix = nil
+  if env.mixed_enabled and (env.mixed_search == "indexed" or env.mixed_search == "incremental" or env.mixed_search == "frontier") then
+    local index = require("xhup_flow.prefix_index")
+    local ok, data = pcall(require, "xhup_flow.data.mixed_prefixes")
+    if ok then
+      env.mixed_prefix = index.open(data, config:get_string("flow/mixed_prefix_index_id"))
+    end
+  end
   env.ranking_policy = (config.get_string and config:get_string("flow/ranking_policy"))
     or "native-prefix-v1"
   -- Probe callback/disconnect on a READ-ONLY object first. Distro backports can
@@ -183,7 +193,7 @@ function M.fini(env)
   env.primary_full_code_split_penalty = nil
   env.joint_ready = nil
   env.lexical_cache = nil
-  env.ranking_policy = nil
+  env.ranking_policy, env.mixed_enabled, env.mixed_prefix, env.mixed_search = nil, nil, nil, nil
 end
 
 local function plans(input, env)
@@ -269,12 +279,35 @@ local function joint_status(env, status)
   env.engine.context:set_property("xhup_flow_joint_decoder_status", status)
 end
 
+local function probe_legacy_tables(env, aliases, joint)
+  local canonical, aliased = false, false
+  env.memory:dict_lookup("ni", false, 1)
+  for row in env.memory:iter_dict() do
+    if row.text == "你" and row.code then
+      local decoded = joint.decode(env.memory, row.code)
+      local id = row.code:print()
+      assert(#decoded == 1 and decoded[1] == "ni" and id:match("^%d+$"))
+      assert(env.reverse:lookup("你"):match("%f[%w]ni!" .. id .. "!"))
+      canonical = true
+      break
+    end
+  end
+  aliases:dict_lookup("ni", false, 1)
+  for row in aliases:iter_dict() do if row.text == "你" then aliased = true; break end end
+  assert(canonical and aliased, "legacy exact tables unavailable")
+end
+
 local function prepare_joint(env)
   if env.joint_ready ~= nil then return env.joint_ready end
   env.joint_ready = false
   local ready = pcall(function()
     local config = env.engine.schema.config
-    assert(env.edge_lengths and env.memory and env.memory.user_dict == nil and env.memory.dict.loaded)
+    assert(env.edge_lengths and env.memory and env.memory.user_dict == nil)
+    local legacy = env.memory.dict == nil and type(env.memory.decode) == "function"
+    if not legacy then
+      assert(env.memory.dict and env.memory.dict.loaded)
+      assert(type(env.memory.dict.decode) == "function")
+    end
     assert(config:get_bool("flow_aliases/enable_user_dict") == false)
     assert(config:get_string("flow_aliases/dictionary") == "xhup_flow")
     assert(not config:get_list("flow_aliases/packs"))
@@ -282,21 +315,34 @@ local function prepare_joint(env)
     assert(not prism or prism == "xhup_flow")
     assert(type(DictEntry) == "function" and type(Phrase) == "function"
       and type(ReverseDb) == "function")
-    assert(type(env.memory.lang_name) == "string" and env.memory.lang_name ~= ""
-      and env.native.lang_name == env.memory.lang_name)
-    assert(type(env.memory.dict.name) == "string"
-      and env.native.dict.name == env.memory.dict.name and env.native.dict.loaded)
+    if not legacy then
+      assert(type(env.memory.lang_name) == "string" and env.memory.lang_name ~= ""
+        and env.native.lang_name == env.memory.lang_name)
+      assert(type(env.memory.dict.name) == "string"
+        and env.native.dict.name == env.memory.dict.name and env.native.dict.loaded)
+    else
+      -- The old binding cannot expose loaded/name. Validate the configured
+      -- dictionary and run a real exact lookup + ID round-trip below.
+      assert(env.native.lang_name == nil and env.native.user_dict == nil)
+      assert(config:get_string("flow_readonly/dictionary") == "xhup_flow_user")
+      assert(not config:get_list("flow_readonly/packs"))
+      local lookup_prism = config:get_string("flow_readonly/prism")
+      assert(not lookup_prism or lookup_prism == "xhup_flow_user")
+    end
     local joint = require("xhup_flow.joint_decoder")
-    local lexical, transition, split_penalty = joint.scorer(nil, config:get_string("flow/joint_model_id"))
+    local lexical, transition, split_penalty, row = joint.scorer(nil, config:get_string("flow/joint_model_id"))
     local aliases = Memory(env.engine, env.engine.schema, "flow_aliases")
-    assert(aliases.user_dict == nil and aliases.dict.loaded)
+    assert(aliases.user_dict == nil)
+    if not legacy then assert(aliases.dict and aliases.dict.loaded) end
     env.aliases = aliases
     env.reverse = ReverseDb("build/xhup_flow_alias_projection.reverse.bin")
-    assert(type(env.memory.dict.decode) == "function")
     local identity = config:get_string("flow/alias_index_id")
     assert(identity and #identity == 64 and env.reverse:lookup("__xhup_alias_identity__") == identity)
+    -- Check the actual tables and reverse projection when loaded/name is
+    -- not exposed by the binding. A missing capability does not waive identity.
+    if legacy then probe_legacy_tables(env, aliases, joint) end
     env.lexical_cache = joint.readonly_cache(env.memory, aliases, env.reverse)
-    env.lexical_score, env.transition_score = lexical, transition
+    env.lexical_score, env.transition_score, env.transition_row = lexical, transition, row
     env.primary_full_code_split_penalty = split_penalty
   end)
   if ready then
@@ -313,6 +359,7 @@ end
 local function rank_joint_paths(joint, input, segment, env, nodes, first, last)
   local candidates, seen, paths = {}, {}, {}
   local best_score, next_score
+  local best_shaped
   local personalization = true
   local user_dictionary = env.native.user_dict
   for index = first, last do
@@ -343,24 +390,39 @@ local function rank_joint_paths(joint, input, segment, env, nodes, first, last)
       seen[key], path.rank = true, ordinal - 1
       candidates[#candidates + 1] = joint.candidate(
         path, env.memory, env.native.lang_name, 1000 - ordinal)
-      if not best_score then best_score = path.score
+      if not best_score then best_score, best_shaped = path.score, path.node.shaped
       elseif not next_score then next_score = path.score end
     end
   end
-  return candidates, best_score, next_score, personalization
+  return candidates, best_score, next_score, personalization, best_shaped
 end
 
 local function joint_candidates(input, segment, env)
   local joint = require("xhup_flow.joint_decoder")
-  local provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
-    env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty)
-  local result = joint.search(input, provider, env.transition_score)
+  local incremental = env.mixed_search == "frontier"
+  local snapshot = incremental and env.lexical_cache and env.lexical_cache.snapshot
+  local result, stats
+  if snapshot and snapshot.raw == input then
+    result, stats = snapshot.result, snapshot.stats
+  else
+    local provider
+    provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
+      env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty,
+      env.mixed_enabled, env.mixed_prefix, env.mixed_search == "incremental", incremental)
+    result = joint.search(input, provider, env.transition_score, env.mixed_enabled, env.transition_row)
+    if incremental and env.lexical_cache then
+      -- Only static search state. Rebuild native candidates and rescore user
+      -- history on every invocation, including lazy partial results.
+      env.lexical_cache.snapshot = {raw=input, result=result,
+        stats={lookups=0, normalization_budget=stats.normalization_budget, truncated=stats.truncated}}
+    end
+  end
   local complete_count = 0
   while complete_count < #result.paths and result.paths[complete_count + 1].finish == #input do
     complete_count = complete_count + 1
   end
   env.user_lookup_count = 0
-  local full, best_full_score, next_full_score, personalization =
+  local full, best_full_score, next_full_score, personalization, best_shaped =
     rank_joint_paths(joint, input, segment, env, result.paths, 1, complete_count)
   local pending
   if complete_count < #result.paths then
@@ -376,10 +438,10 @@ local function joint_candidates(input, segment, env)
   end
   env.lookup_count = stats.lookups
   joint_status(env, not personalization and "personalization_unavailable"
-    or (stats.normalization_budget > 0 and "bounded" or "ready"))
+    or ((stats.normalization_budget > 0 or stats.truncated > 0) and "bounded" or "ready"))
   local confident = best_full_score ~= nil and result.truncated_edges == 0
     and (next_full_score == nil or best_full_score - next_full_score >= M.MIN_JOINT_MARGIN)
-  return full, pending, confident
+  return full, pending, confident, best_shaped
 end
 
 -- Exact dictionary and learned phrases retain their native first-choice identity.
@@ -399,8 +461,10 @@ function M.func(input, segment, env)
   env.lookup_count, env.query_count, env.user_lookup_count = 0, 0, 0
   if not env.native then return end -- static primary remains available
   local first = true
+  local joint
   local function emit(candidate)
-    if first and env.learning_status and env.learning_status ~= "ready" and env.learning_status ~= "off" then
+    if first and env.learning_status and env.learning_status ~= "ready" and env.learning_status ~= "off"
+      and env.engine.context:get_option("debug_candidate_annotations") then
       candidate.comment = (candidate.comment or "") .. "〔学习暂停: " .. env.learning_status .. "〕"
     end
     first = false
@@ -412,24 +476,51 @@ function M.func(input, segment, env)
   local supported = #input >= 2 and #input <= M.MAX_INPUT and env.memory
     and not input:find("[^a-z]") and segment._end - segment.start == #input
   local extra, full, used_joint, confident = {}, {}, false, false
-  local pending_loader
+  local pending_loader, best_shaped, reviewed
   local context = env.engine.context
   if supported and context and context.get_option and context:get_option("joint_decoder")
     and prepare_joint(env) then
-    local ready, complete, pending, certain = pcall(joint_candidates, input, segment, env)
+    local ready, complete, pending, certain, shaped = pcall(joint_candidates, input, segment, env)
     if ready then
-      full, pending_loader, used_joint, confident = complete, pending, true, certain
+      full, pending_loader, used_joint, confident, best_shaped = complete, pending, true, certain, shaped
     else
       joint_status(env, "query_failed")
     end
   end
-  if supported and not used_joint and #input >= 3 then
+  local want_alternatives = supported and (not used_joint or env.mixed_enabled) and #input >= 3
+  local function load_alternatives()
+    if not want_alternatives then return end
+    want_alternatives = false
     local ready, candidates = pcall(alternatives, input, segment, env)
     if ready then extra = candidates
     else env.native_error = "boundary lookup failed" end
   end
+  -- For a complete joint menu, the native-boundary alternatives are appended
+  -- after the existing head. Do not construct them until the consumer reaches
+  -- that position. Keep exact eager fallback behavior for native-only input
+  -- and when the joint candidate stream has no complete continuation.
+  if env.mixed_search ~= "frontier" or not used_joint or (#full == 0 and not pending_loader) then
+    load_alternatives()
+  end
+  if used_joint and env.mixed_enabled then
+    joint = require("xhup_flow.joint_decoder")
+    reviewed = {}
+  end
+  local function keep_native(candidate)
+    if not reviewed or candidate.type ~= "sentence" or candidate.start ~= segment.start
+        or candidate._end > segment._end or candidate._end <= segment.start then return true end
+    local used = input:sub(1, candidate._end - segment.start)
+    local key = used .. "\0" .. candidate.text
+    local saved = reviewed[key]
+    if saved ~= nil then return saved end
+    local ok, allowed = pcall(joint.attested_two_character, used, candidate.text, env.reverse, env.memory)
+    -- If evidence APIs are unavailable, don't change menu behavior.
+    saved = not ok or allowed
+    reviewed[key] = saved
+    return saved
+  end
   if #full == 0 and #extra == 0 and not pending_loader then
-    if base then for candidate in base:iter() do emit(candidate) end end
+    if base then for candidate in base:iter() do if keep_native(candidate) then emit(candidate) end end end
     return
   end
   local full_appended = false
@@ -441,37 +532,48 @@ function M.func(input, segment, env)
   local collected, appended = 0, false
   local function append_alternatives()
     if appended then return end
+    load_alternatives()
     if pending_loader then
       local ready, candidates = pcall(pending_loader)
       pending_loader = nil
-      if ready then extra = candidates
+      if ready then
+        if env.mixed_enabled then
+          for _, pending in ipairs(candidates) do extra[#extra + 1] = pending end
+        else extra = candidates end
       else joint_status(env, "query_failed") end
     end
-    for _, candidate in ipairs(extra) do emit(candidate) end
+    for _, candidate in ipairs(extra) do if keep_native(candidate) then emit(candidate) end end
     appended = true
   end
   if base then
     for candidate in base:iter() do
-      local protect = env.ranking_policy ~= "joint-confidence-v1"
-        or candidate.type ~= "sentence" or not confident
-        or (full[1] and full[1].text == candidate.text)
-      if collected == 0 and used_joint and complete_exact(candidate, segment) then
-        if protect then
-          emit(candidate)
-          append_full()
-        else
-          -- Promote only the confident winner. Keep the native alternative
-          -- visible, rather than burying it behind the entire joint beam.
-          emit(full[1])
-          emit(candidate)
-          append_full(2)
+      if keep_native(candidate) then
+        local can_promote = env.ranking_policy == "joint-confidence-v1"
+          and confident
+        if env.mixed_enabled then
+          can_promote = env.ranking_policy == "joint-confidence-v1" and (best_shaped or 0) >= 2
         end
-      else
-        append_full()
-        emit(candidate)
+        local protect = candidate.type ~= "sentence" or not can_promote
+          or (full[1] and full[1].text == candidate.text)
+        if collected == 0 and used_joint and (complete_exact(candidate, segment)
+            or (env.mixed_enabled and candidate._end == segment._end and candidate.type == "sentence")) then
+          if protect then
+            emit(candidate)
+            append_full()
+          else
+            -- Promote only the confident winner. Keep the native alternative
+            -- visible, rather than burying it behind the entire joint beam.
+            emit(full[1])
+            emit(candidate)
+            append_full(2)
+          end
+        else
+          append_full()
+          emit(candidate)
+        end
+        collected = collected + 1
+        if collected == M.HEAD then append_alternatives() end
       end
-      collected = collected + 1
-      if collected == M.HEAD then append_alternatives() end
     end
   end
   append_full()

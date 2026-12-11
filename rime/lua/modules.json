@@ -5,8 +5,10 @@
     "xhup_flow/full_span.lua",
     "xhup_flow/init.lua",
     "xhup_flow/joint_decoder.lua",
+    "xhup_flow/mixed_words.lua",
     "xhup_flow/native_tail.lua",
     "xhup_flow/prefer_exact_word.lua",
+    "xhup_flow/prefix_index.lua",
     "xhup_flow/quick_hint.lua",
     "xhup_flow/user_memory.lua"
   ],

@@ -41,7 +41,7 @@ switches:
   - name: quick_hint
     reset: 1
     states: [关闭提示, 简码提示]
-  # 独立质量与兼容门禁通过前保持关闭；切换关闭可回退原生边界规划。
+  # 预发布可在同一个方案内启用联合组句；性能门禁通过前不默认开启。
   - name: joint_decoder
     reset: 0
     states: [原生组句, 联合组句]
@@ -156,6 +156,9 @@ flow_readonly:
   initial_quality: 100
 
 flow:
+  enable_mixed_words: true
+  mixed_prefix_index_id: "{{MIXED_PREFIX_INDEX_ID}}"
+  mixed_search: frontier
   # Native tick-based update quota. Exhaustion pauses learning, never typing;
   # reset/import is explicit, and no second Lua persistence ledger is used.
   learning_max_updates: 65536
