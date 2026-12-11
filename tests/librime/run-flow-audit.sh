@@ -231,6 +231,7 @@ if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
   # Real literal Space with the native/default decoder. Do not count a word
   # as fixed solely because it moved somewhere into the candidate list.
   "$work/technical" "$flow_dir" "$SHARED_DATA_DIR" < "$SCRIPT_DIR/chinese_space_cases.tsv"
+  "$work/technical" "$flow_dir" "$SHARED_DATA_DIR" < "$SCRIPT_DIR/shape-boundary-space.tsv"
   printf '规约\tgvyt\n' | "$work/technical" "$flow_dir" "$SHARED_DATA_DIR"
   if [[ "${XHUP_REPLAY_VERIFY_READONLY:-0}" == 1 ]]; then
     # Intentionally request learning on the OLD binding. Partial API backports

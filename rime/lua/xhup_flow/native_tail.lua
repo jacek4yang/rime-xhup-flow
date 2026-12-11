@@ -240,6 +240,7 @@ end
 
 local function alternatives(input, segment, env)
   local result, previous, n = {}, plans(input, env), #input
+  local full_routes
   for tail = 0, 3 do
     local finish = n - tail
     -- Never replace standalone 2/3/4-key codes with a structural full-path plan.
@@ -266,13 +267,56 @@ local function alternatives(input, segment, env)
             -- Native quality is left unchanged. Structural boundary evidence
             -- supplies alternatives, not a calibrated lexical preference.
             result[#result + 1] = candidate
+            if tail == 0 and n >= 6 and env.edge_lengths and candidate.type == "sentence" then
+              full_routes = full_routes or {}
+              full_routes[#full_routes + 1] = {candidate=candidate, route=query}
+            end
           end
           if visited == M.CANDIDATES_PER_QUERY then break end
         end
       end
     end
   end
-  return result
+  return result, full_routes
+end
+
+-- Evaluate only the already-returned complete native boundary proposals.
+-- A shape tail must be verified by the authority (read-only canonical table),
+-- and the new surface may only remove glyphs from the first automatic sentence.
+local function shape_repair(base, proposals, env)
+  if not utf8 or not utf8.codes or #base.text > 384 then return nil end
+  for _, p in ipairs(proposals) do
+    local candidate, query = p.candidate, p.route
+    if #candidate.text < #base.text then
+      local cursor, shaped = 1, {}
+      local tokens = query:gmatch("%S+")
+      for _, cp in utf8.codes(candidate.text) do
+        local code = tokens()
+        if not code or (#code ~= 2 and #code ~= 4) then cursor = nil; break end
+        local glyph = utf8.char(cp)
+        local _, last = base.text:find(glyph, cursor, true)
+        if not last then cursor = nil; break end
+        cursor = last + 1
+        if #code == 4 then
+          shaped[#shaped + 1] = {code, glyph}
+        end
+      end
+      if cursor and #shaped > 0 and not tokens() then
+        local attested = true
+        for _, entry in ipairs(shaped) do
+          local found, count = false, 0
+          env.memory:dict_lookup(entry[1], false, 8)
+          for row in env.memory:iter_dict() do
+            if row.text == entry[2] then found = true; break end
+            count = count + 1
+            if count == 8 then break end
+          end
+          if not found then attested = false; break end
+        end
+        if attested then return candidate end
+      end
+    end
+  end
 end
 
 local function joint_status(env, status)
@@ -477,6 +521,7 @@ function M.func(input, segment, env)
     and not input:find("[^a-z]") and segment._end - segment.start == #input
   local extra, full, used_joint, confident = {}, {}, false, false
   local pending_loader, best_shaped, reviewed
+  local full_routes, promoted
   local context = env.engine.context
   if supported and context and context.get_option and context:get_option("joint_decoder")
     and prepare_joint(env) then
@@ -491,8 +536,8 @@ function M.func(input, segment, env)
   local function load_alternatives()
     if not want_alternatives then return end
     want_alternatives = false
-    local ready, candidates = pcall(alternatives, input, segment, env)
-    if ready then extra = candidates
+    local ready, candidates, proposals = pcall(alternatives, input, segment, env)
+    if ready then extra, full_routes = candidates, proposals
     else env.native_error = "boundary lookup failed" end
   end
   -- For a complete joint menu, the native-boundary alternatives are appended
@@ -542,12 +587,21 @@ function M.func(input, segment, env)
         else extra = candidates end
       else joint_status(env, "query_failed") end
     end
-    for _, candidate in ipairs(extra) do if keep_native(candidate) then emit(candidate) end end
+    for _, candidate in ipairs(extra) do if candidate ~= promoted and keep_native(candidate) then emit(candidate) end end
     appended = true
   end
   if base then
     for candidate in base:iter() do
       if keep_native(candidate) then
+        if collected == 0 and not used_joint and full_routes and #full_routes > 0
+            and candidate.type == "sentence" and candidate.start == segment.start
+            and candidate._end == segment._end then
+          local verified, repaired = pcall(shape_repair, candidate, full_routes, env)
+          if verified and repaired then
+            promoted = repaired
+            emit(repaired)
+          end
+        end
         local can_promote = env.ranking_policy == "joint-confidence-v1"
           and confident
         if env.mixed_enabled then
