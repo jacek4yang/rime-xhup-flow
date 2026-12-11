@@ -1,0 +1,187 @@
+name: XHUP process-local GTK3 acceptance experiment
+
+on:
+  push:
+    branches: [test/xhup-gtk-cold-start-v210]
+    paths: [.github/workflows/xhup-gtk-process-local.yml, tests/experiments/gtk-adjust-probe.py]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gtk:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PRODUCT_SHA: e1ab16cd78edcdae1da2d65c0291dd46b96ff4ee
+      RIME_ZIP_SHA256: 4e0ad3109092cb2362cfbb50e184f7fe2974caa810d3a657b96cc056f2e69a68
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - name: Check out exact product source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: e1ab16cd78edcdae1da2d65c0291dd46b96ff4ee
+          persist-credentials: false
+      - name: Check out experiment separately
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: diagnostic
+          persist-credentials: false
+          sparse-checkout: |
+            tests/experiments/gtk-barrier-patch.py
+            tests/experiments/gtk-adjust-probe.py
+          sparse-checkout-cone-mode: false
+      - name: Download the same sealed Rime ZIP already built by packaging
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48834939978
+          artifact-ids: 16551248187
+          path: ${{ runner.temp }}/sealed-rime-archive
+      - name: Install stock environment with official distro sources only
+        shell: bash
+        run: |
+          set -euo pipefail
+          source=/etc/apt/sources.list.d/ubuntu.sources
+          test -f "$source"
+          # Exclude unrelated preinstalled runner repositories without disabling APT signatures.
+          apt_options=(-o "Dir::Etc::sourcelist=$source" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends \
+            libgtk-3-dev fcitx5 fcitx5-modules fcitx5-module-xorg fcitx5-frontend-gtk3 \
+            fcitx5-rime librime-plugin-lua rime-prelude \
+            dbus-daemon dbus-bin fonts-noto-cjk xvfb xauth xdotool x11-xkb-utils \
+            cmake ninja-build extra-cmake-modules libxkbcommon-dev libx11-dev
+          mkdir -p "$RUNNER_TEMP/xhup-gtk-evidence"
+          {
+            git rev-parse HEAD
+            uname -m
+            cat /etc/os-release
+            dpkg-query -W fcitx5 fcitx5-frontend-gtk3 fcitx5-rime libgtk-3-0t64 librime-plugin-lua xvfb
+            dpkg -l 'librime1*'
+          } > "$RUNNER_TEMP/xhup-gtk-evidence/platform.txt"
+      - name: Verify exact archives and prepare an independent versioned runtime reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git -C diagnostic rev-parse HEAD)" = "$GITHUB_SHA"
+          mv diagnostic "$RUNNER_TEMP/diagnostic"
+          test -z "$(git status --porcelain)"
+          archive="$RUNNER_TEMP/sealed-rime-archive/xhup-flow-rime-v2.1.0.zip"
+          printf '%s  %s\n' "$RIME_ZIP_SHA256" "$archive" | sha256sum --check \
+            | tee "$RUNNER_TEMP/xhup-gtk-evidence/rime-archive.sha256"
+          python3 - "$archive" "$RUNNER_TEMP/rime-exact" <<'PY'
+          from pathlib import Path, PurePosixPath
+          import stat, sys, zipfile
+          src, out = sys.argv[1], Path(sys.argv[2])
+          out.mkdir(exist_ok=False)
+          with zipfile.ZipFile(src) as z:
+              assert len(z.infolist()) == 40
+              for f in z.infolist():
+                  p = PurePosixPath(f.filename)
+                  assert not p.is_absolute() and str(p) == f.filename and '..' not in p.parts
+                  assert stat.S_ISREG(f.external_attr >> 16) and '\\' not in f.filename
+                  dst = out.joinpath(*p.parts)
+                  dst.parent.mkdir(exist_ok=True, parents=True)
+                  with dst.open('xb') as stream:
+                      stream.write(z.read(f))
+          PY
+          cargo build --locked -p xhup-cli
+          python3 tests/release/rime_archive.py check "$RUNNER_TEMP/rime-exact" "$archive" \
+            | tee "$RUNNER_TEMP/xhup-gtk-evidence/rime-archive.log"
+      - name: Build private module without editing the installed module or its cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          case "$VERSION_ID" in
+            24.04) upstream=faea3be521b6ff47b8c511b42fa6d0418769e6d5 ;;
+            26.04) upstream=0828b59d90f92726f7302a3b4c9e42caeeb2a8a7 ;;
+            *) exit 2 ;;
+          esac
+          base="$RUNNER_TEMP/xhup-gtk-evidence"
+          stock="/usr/lib/$(gcc -print-multiarch)/gtk-3.0/3.0.0/immodules/im-fcitx5.so"
+          sha256sum "$stock" > "$base/stock-before.sha256"
+          git init --quiet "$RUNNER_TEMP/gtk-upstream"
+          git -C "$RUNNER_TEMP/gtk-upstream" fetch --quiet --depth=1 https://github.com/fcitx/fcitx5-gtk.git "$upstream"
+          git -C "$RUNNER_TEMP/gtk-upstream" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/gtk-upstream" rev-parse HEAD)" = "$upstream"
+          patch="$RUNNER_TEMP/diagnostic/tests/experiments/gtk-barrier-patch.py"
+          python3 "$patch" "$RUNNER_TEMP/gtk-upstream/gtk3/fcitximcontext.cpp"
+          git -C "$RUNNER_TEMP/gtk-upstream" diff --check
+          git -C "$RUNNER_TEMP/gtk-upstream" diff > "$base/gtk3-selective-controls.patch"
+          cmake -G Ninja -S "$RUNNER_TEMP/gtk-upstream" -B "$RUNNER_TEMP/gtk-build" \
+            -DCMAKE_BUILD_TYPE=Release -DENABLE_GIR=OFF -DBUILD_ONLY_PLUGIN=ON \
+            -DENABLE_GTK2_IM_MODULE=OFF -DENABLE_GTK4_IM_MODULE=OFF
+          cmake --build "$RUNNER_TEMP/gtk-build" --target im-fcitx5-gtk3
+          module="$RUNNER_TEMP/gtk-build/gtk3/im-fcitx5.so"
+          readelf -h -d "$module" > "$base/module-elf.txt"
+          {
+            printf 'upstream=%s\n' "$upstream"
+            sha256sum "$stock" "$module" "$patch"
+          } >> "$base/platform.txt"
+      - name: Compare stock control and exact sealed bytes with a private GTK registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/xhup-gtk-evidence"
+          package="$RUNNER_TEMP/rime-exact"
+          module="$RUNNER_TEMP/gtk-build/gtk3/im-fcitx5.so"
+          cp tests/librime/run_gtk_fcitx.py tests/librime/probe_process_local.py
+          python3 "$RUNNER_TEMP/diagnostic/tests/experiments/gtk-adjust-probe.py" tests/librime/probe_process_local.py
+          mv tests/librime/probe_process_local.py "$RUNNER_TEMP/probe_process_local.py"
+          # Use a separate mirror of the test entry point (not the producer checkout).
+          mkdir -p "$RUNNER_TEMP/probe/tests/librime"
+          ln -s "$PWD/tests/release" "$RUNNER_TEMP/probe/tests/release"
+          cp tests/librime/gtk_input_probe.c "$RUNNER_TEMP/probe/tests/librime/"
+          cp "$RUNNER_TEMP/probe_process_local.py" "$RUNNER_TEMP/probe/tests/librime/"
+          test -z "$(git status --porcelain)"
+          run_case() {
+            local label=$1
+            shift
+            local rc=0
+            python3 "$RUNNER_TEMP/probe/tests/librime/probe_process_local.py" \
+              --source-root "$PWD" --package "$package" --prefix /usr \
+              --output "$base/$label" --trace-input "$@" > "$base/$label.console.log" 2>&1 || rc=$?
+            printf '%s\t%s\n' "$label" "$rc" >> "$base/results.tsv"
+            if [ "$rc" -ne 0 ]; then tail -25 "$base/$label.console.log"; fi
+            return "$rc"
+          }
+          fail=0
+          run_case private-original-cold --test-gtk3-module "$module" --cold-control-burst || fail=1
+          run_case private-buffered-cold-1 --test-gtk3-module "$module" --buffered-control-burst || fail=1
+          run_case private-buffered-cold-2 --test-gtk3-module "$module" --buffered-control-burst || fail=1
+          run_case stock-buffered-cold --buffered-control-burst || :
+          sha256sum --check "$base/stock-before.sha256" | tee "$base/stock-after.log"
+          cat "$base/results.tsv"
+          exit "$fail"
+      - name: Retain only synthetic-input evidence and redistributable patch source
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: xhup-gtk-process-local-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/xhup-gtk-evidence/platform.txt
+            ${{ runner.temp }}/xhup-gtk-evidence/rime-archive.*
+            ${{ runner.temp }}/xhup-gtk-evidence/stock-*
+            ${{ runner.temp }}/xhup-gtk-evidence/gtk3-selective-controls.patch
+            ${{ runner.temp }}/xhup-gtk-evidence/module-elf.txt
+            ${{ runner.temp }}/xhup-gtk-evidence/results.tsv
+            ${{ runner.temp }}/xhup-gtk-evidence/*.console.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/identity.json
+            ${{ runner.temp }}/xhup-gtk-evidence/*/result.json
+            ${{ runner.temp }}/xhup-gtk-evidence/*/gtk-immodules.cache
+            ${{ runner.temp }}/xhup-gtk-evidence/*/fcitx.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/gtk.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/input-events.tsv
+            ${{ runner.temp }}/xhup-gtk-evidence/*/dbus-input.log
+            ${{ runner.temp }}/xhup-gtk-evidence/*/screen-*.png
