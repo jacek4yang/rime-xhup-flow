@@ -43,6 +43,7 @@ mod shortcuts;
 // Restricted source material is compiled only into local research tests.
 #[cfg(all(test, feature = "research-sogou"))]
 mod sogou_filter;
+mod technical_terms;
 mod trainer;
 mod two_key_shortcuts;
 mod word_codes;

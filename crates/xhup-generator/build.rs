@@ -217,6 +217,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "data/corpus/kdconv_bigram.tsv",
         "data/corpus/README.md",
         "data/corpus/LICENSE.kdconv",
+        "data/words/technical_terms.tsv",
         "data/words/wanxiang_base_words.tsv",
         "data/words/wanxiang_extended_words.tsv",
         "data/words/LICENSE.wanxiang",
