@@ -31,6 +31,7 @@
 
 use crate::analysis::word_code_analysis_entries;
 use crate::char_codes::{canonical_input_char_code_entries, finalized_char_code_entries};
+use crate::technical_terms::{TECHNICAL_TERM_WEIGHT, technical_term_codes};
 use crate::word_codes::canonical_extended_word_code_entries;
 
 /// 词典名称(组句词典:词条 + 两键单字音码原语)。
@@ -169,6 +170,7 @@ pub fn generate_rime_flow_dictionary() -> String {
             u32::try_from(entry.frequency_score()).unwrap_or(u32::MAX),
         ));
     }
+    add_technical_terms(&mut rows, technical_term_codes());
     rows.sort_by(|a, b| {
         a.1.chars()
             .count()
@@ -178,6 +180,27 @@ pub fn generate_rime_flow_dictionary() -> String {
             .then(a.0.cmp(&b.0))
     });
     render_dictionary(DICTIONARY_NAME, &rows, &[], None)
+}
+
+/// 追加术语，不覆盖相同 (text, code) 的上游词条或权重。
+fn add_technical_terms(rows: &mut Vec<(String, String, u32)>, terms: &[(&str, String)]) {
+    let mut missing: std::collections::HashMap<_, _> = terms
+        .iter()
+        .map(|(text, code)| (*text, code.as_str()))
+        .collect();
+    for (text, code, _) in rows.iter().filter(|(_, code, _)| code.len() >= 6) {
+        if missing
+            .get(text.as_str())
+            .is_some_and(|known| *known == code)
+        {
+            missing.remove(text.as_str());
+        }
+    }
+    rows.extend(
+        missing
+            .into_iter()
+            .map(|(text, code)| (text.to_owned(), code.to_owned(), TECHNICAL_TERM_WEIGHT)),
+    );
 }
 
 /// 生成 Flow 学习 Rime 源词典文本(导入组句词典 + encoder)。
@@ -368,6 +391,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn technical_terms_do_not_override_an_existing_relation() {
+        let mut rows = vec![("内存序".to_owned(), "nwcyxu".to_owned(), 1234)];
+        let terms = [
+            ("内存序", "nwcyxu".to_owned()),
+            ("工具调用", "gsjudnys".to_owned()),
+        ];
+        add_technical_terms(&mut rows, &terms);
+        assert_eq!(rows[0].2, 1234);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].0, "工具调用");
+        assert_eq!(rows[1].2, TECHNICAL_TERM_WEIGHT);
+    }
+
+    #[test]
     fn dictionary_filename_matches_dictionary_name() {
         // 产物文件名由词典名机械派生,防止两者漂移。
         assert_eq!(
@@ -447,6 +484,26 @@ mod tests {
             .skip_while(|line| *line != "...")
             .skip(1)
             .collect();
+        let mut added: std::collections::HashMap<_, _> = technical_term_codes()
+            .iter()
+            .map(|(term, code)| (*term, code))
+            .collect();
+        for entry in word_code_analysis_entries() {
+            if added
+                .get(entry.word())
+                .is_some_and(|code| **code == entry.code().to_string())
+            {
+                added.remove(entry.word());
+            }
+        }
+        for entry in canonical_extended_word_code_entries() {
+            if added
+                .get(entry.word())
+                .is_some_and(|code| **code == entry.code().to_string())
+            {
+                added.remove(entry.word());
+            }
+        }
         assert_eq!(
             rows.len(),
             9_254
@@ -454,6 +511,7 @@ mod tests {
                 + 9_873
                 + word_code_analysis_entries().len()
                 + canonical_extended_word_code_entries().len()
+                + added.len()
         );
         let relations: std::collections::BTreeSet<_> = rows
             .iter()
@@ -463,6 +521,9 @@ mod tests {
             })
             .collect();
         assert_eq!(relations.len(), rows.len(), "Flow 不得有重复 (text, code)");
+        for (word, code) in technical_term_codes() {
+            assert!(relations.contains(&(*word, code.as_str())), "{word}");
+        }
         assert!(
             relations.contains(&("提示词", "tiuici")),
             "旧三字 Top-N 外来源词必须由完整 secondary tier 保留"

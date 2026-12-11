@@ -1,0 +1,56 @@
+# 项目人工整理的计算机术语，仅用于 Flow；格式：词<TAB>规范无调拼音
+交易回滚	jiao yi hui gun
+交易活性	jiao yi huo xing
+令牌桶	ling pai tong
+侧信道攻击	ce xin dao gong ji
+内存序	nei cun xu
+写放大	xie fang da
+分布偏移	fen bu pian yi
+分组交叉验证	fen zu jiao cha yan zheng
+受限生成	shou xian sheng cheng
+受限解码	shou xian jie ma
+可复现性	ke fu xian xing
+后量子密码	hou liang zi mi ma
+多维语义损失	duo wei yu yi sun shi
+头阻塞	tou zu se
+委托调用	wei tuo diao yong
+密钥协商	mi yao xie shang
+密钥封装机制	mi yao feng zhuang ji zhi
+尾延迟	wei yan chi
+嵌套交叉验证	qian tao jiao cha yan zheng
+工具调用	gong ju diao yong
+常数时间	chang shu shi jian
+归因分析	gui yin fen xi
+意图一致性	yi tu yi zhi xing
+意图保持	yi tu bao chi
+成对自举	cheng dui zi ju
+执行回执	zhi xing hui zhi
+拜占庭容错	bai zhan ting rong cuo
+控制流完整性	kong zhi liu wan zheng xing
+敏感性分析	min gan xing fen xi
+数据泄漏	shu ju xie lou
+模糊测试	mo hu ce shi
+注意力机制	zhu yi li ji zhi
+消融实验	xiao rong shi yan
+混合专家	hun he zhuan jia
+独立测试集	du li ce shi ji
+约束冲突	yue shu chong tu
+约束解码	yue shu jie ma
+线性探针	xian xing tan zhen
+结构化输出	jie gou hua shu chu
+缓冲区溢出	huan chong qu yi chu
+自适应读出	zi shi ying du chu
+表征空间	biao zheng kong jian
+语义保持	yu yi bao chi
+语义保真	yu yi bao zhen
+语义失真	yu yi shi zhen
+语义忠实	yu yi zhong shi
+语义忠实性	yu yi zhong shi xing
+语义扭曲	yu yi niu qu
+语义损失	yu yi sun shi
+语义约束	yu yi yue shu
+量化感知训练	liang hua gan zhi xun lian
+链式思考	lian shi si kao
+隐藏状态	yin cang zhuang tai
+非线性读出	fei xian xing du chu
+默克尔树	mo ke er shu

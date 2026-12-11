@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
+use crate::technical_terms::technical_term_codes;
 use crate::{
     canonical_extended_word_code_entries, canonical_fixed_first_shortcut_entries,
     canonical_input_char_code_entries, canonical_level1_shortcuts,
@@ -88,6 +89,11 @@ fn index() -> &'static Index {
         let extended_exact = canonical_extended_word_code_entries()
             .iter()
             .map(|entry| (entry.word().to_string(), entry.code().to_string()))
+            .chain(
+                technical_term_codes()
+                    .iter()
+                    .map(|(term, code)| ((*term).to_owned(), code.clone())),
+            )
             .collect();
         Index {
             static_exact,
@@ -201,6 +207,17 @@ mod tests {
         assert!(!result.static_reachable);
         assert!(result.extended_lexicon_reachable);
         assert!(result.open_composition_reachable);
+    }
+
+    #[test]
+    fn longer_technical_term_has_exact_flow_but_no_static_entry() {
+        let term = "分组交叉验证";
+        let code = preferred_open_composition_code(term).unwrap();
+        let result = classify_reachability(term, &code);
+        assert_eq!(code.len(), 12);
+        assert!(result.extended_lexicon_reachable);
+        assert!(result.open_composition_reachable);
+        assert!(!result.static_reachable);
     }
 
     #[test]

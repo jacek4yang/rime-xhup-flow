@@ -219,6 +219,13 @@ if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
   "$work/replay" "$flow_dir" "$SHARED_DATA_DIR" "${XHUP_REPLAY_MODE:---qualify}"
   cc $CFLAGS -std=c11 "$SCRIPT_DIR/runtime_extended.c" $(pkg-config --cflags --libs rime) -o "$work/extended"
   "$work/extended" "$flow_dir" "$SHARED_DATA_DIR" --stress
+  # The larger sample is observational (which term wins a homophone can
+  # vary). Gate six unambiguous regressions, including a six-character term.
+  cc $CFLAGS -std=c11 "$SCRIPT_DIR/runtime_technical_terms.c" $(pkg-config --cflags --libs rime) -ldl -o "$work/technical"
+  awk -F '\t' '$1 ~ /^(语义保真|分组交叉验证|多维语义损失|消融实验|内存序|默克尔树)$/' \
+    "$SCRIPT_DIR/technical_term_codes.tsv" > "$work/technical.tsv"
+  test "$(wc -l < "$work/technical.tsv")" -eq 6
+  "$work/technical" "$flow_dir" "$SHARED_DATA_DIR" < "$work/technical.tsv"
   if [[ "${XHUP_REPLAY_VERIFY_READONLY:-0}" == 1 ]]; then
     # Intentionally request learning on the OLD binding. Partial API backports
     # may initialize empty metadata, but must disconnect before any user update.
