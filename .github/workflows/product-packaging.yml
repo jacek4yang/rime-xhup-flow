@@ -228,7 +228,7 @@ jobs:
         run: tests/librime/run-deploy-audit.sh build/rime-package
 
       - name: 唯一方案与字词同码回归
-        run: tests/librime/run-exclusive-schema.sh build/rime-package
+        run: bash tests/librime/run-exclusive-schema.sh build/rime-package
 
       - name: 发布包逐键与原生学习持久化门禁
         run: XHUP_AUDIT_ONLY_REPLAY=1 XHUP_REPLAY_VERIFY_LEARNING=1 tests/librime/run-flow-audit.sh build/rime-package
@@ -455,7 +455,8 @@ jobs:
   linux:
     name: Linux deb/rpm
     needs: product-version
-    runs-on: ubuntu-latest
+    # Build and test on the supported 24.04 baseline, not a moving runner image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:
@@ -549,7 +550,9 @@ jobs:
 
 
       - name: 安装真实桌面冒烟环境
-        run: sudo apt-get install -y --no-install-recommends xvfb webkit2gtk-driver dbus-x11
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb webkit2gtk-driver dbus-x11
+          command -v WebKitWebDriver
 
       - name: 实际 deb/rpm 的 WebKit、Rust 版本与许可回归
         timeout-minutes: 5
