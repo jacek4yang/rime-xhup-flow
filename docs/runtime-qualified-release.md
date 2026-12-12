@@ -2,7 +2,16 @@
 
 当前策略为 `full-platform-rebuilt-release-v1`。它补充平台验收，不能豁免平台验收。
 v2.0.0 的 `runtime-qualified-user-platform-testing-v1` 是历史特批；
-旧记录保留，但新工作流已移除此选项，旧授权不能用于新版本。
+旧记录保留，旧授权不能用于新版本。
+
+## v2.1.0 单次发布决定
+
+维护者明确取消本次人工验收要求，采用 owner-approved-runtime-only-v2.1.0。
+仅适用于 2.1.0、指定源码、封存清单和三次独立工作流；不复用旧 RC 产物。
+CI、16 分片原始证明、8 个同源产物封存校验和发布者身份要求保留。未验项必须
+如实保留 UNVERIFIED；Linux 的 [GTK3/Fcitx5 已知问题](https://github.com/jacek4yang/rime-xhup-flow/issues/219)
+在 flow_sentence_input 标记 FAIL，并在发布页展示。其他失败仍阻塞，N/A 不放行。
+后续正式版仍走完整平台验收；该决定不是通用跳过开关。
 
 ## 两阶段发布
 
@@ -44,7 +53,7 @@ Ubuntu 24.04 的 RPM 4.18.2 `rpm2cpio` 要求 `LONGARCHIVESIZE`，当前构建�
 
 - [schema 3 平台收据](platform-acceptance.md)：四个平台全部检查项 PASS，
   `tested_build` 与当前版本、源码及 BUILD-MANIFEST 摘要一致。FAIL、UNVERIFIED、
-  N/A、旧 schema、无证据均拒绝。
+  N/A、旧 schema、无证据均拒绝。上面的 2.1.0 单次决定仅对所列状态作例外。
 - CI、Full Regression、Product Packaging 三次不同成功运行，来自本仓库 main，
   精确绑定同一构建 SHA；打包必须是独立 workflow_dispatch。
 - CI 六个必需任务全部成功，拒绝缺失、分页截断、跳过和不同源任务。

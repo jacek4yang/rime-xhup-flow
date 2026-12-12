@@ -113,7 +113,7 @@ else: sys.exit(99)
     def command(self, *args):
         return subprocess.run([self.cli, *args], capture_output=True, text=True)
 
-    def payload(self, version, directory):
+    def payload(self, version, directory, source=SOURCE):
         directory.mkdir()
         names = [f"xhup-flow-rime-v{version}.zip"]
         names += [f"xhup-flow-trainer-v{version}-{suffix}" for suffix in (
@@ -122,14 +122,14 @@ else: sys.exit(99)
         names += ["SHA256SUMS.txt", "CANONICAL-SHA256SUMS.txt", "BUILD-INFO.txt"]
         for name in names:
             (directory / name).write_bytes(b"SYNTHETIC PAYLOAD, NOT AN INSTALLER")
-        sealed = self.command("seal-build", "--version", version, "--source-commit", SOURCE,
+        sealed = self.command("seal-build", "--version", version, "--source-commit", source,
                               "--artifacts-dir", str(directory))
         self.assertEqual(sealed.returncode, 0, sealed.stderr)
         return names
 
     def run_block(self):
-        (self.work / f"release/acceptance-v{VERSION}.json").write_text(json.dumps(self.manifest))
-        (self.work / f"release/qualification-v{VERSION}.json").write_text(json.dumps(self.decision))
+        (self.work / f"release/acceptance-v{self.env['VERSION']}.json").write_text(json.dumps(self.manifest))
+        (self.work / f"release/qualification-v{self.env['VERSION']}.json").write_text(json.dumps(self.decision))
         return subprocess.run(["bash", "-c", self.script], cwd=self.work, env=self.env,
                               capture_output=True, text=True)
 
@@ -152,6 +152,55 @@ else: sys.exit(99)
         self.manifest["platforms"][0]["checks"]["clean_install"] = "UNVERIFIED"
         self.assertNotEqual(self.run_block().returncode, 0)
         self.assertFalse((self.work / "artifacts/QUALIFICATION.json").exists())
+
+    def configured_v210_exception_with_synthetic_bytes(self):
+        repo, version, rc = "jacek4yang/rime-xhup-flow", "2.1.0", "2.1.0-rc.1"
+        owner = "jacek4yang"
+        source = "25ccb5cc422356f51c1826c0c729a989f8336d43"
+        shutil.rmtree(self.remote)
+        self.names = self.payload(version, self.remote, source)
+        result = self.command("init-acceptance", "--version", version,
+                              "--source-commit", source, "--artifacts-dir", str(self.remote))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.manifest = json.loads(result.stdout)
+        self.manifest["accepted_rc"] = rc
+        linux = next(entry for entry in self.manifest["platforms"] if entry["platform"] == "linux")
+        linux["checks"]["flow_sentence_input"] = "FAIL"
+        linux["evidence"] = "Synthetic regression fixture; not a platform receipt."
+        self.env.update(VERSION=version, CORE=version, PACKAGE_RUN="48856261888",
+                        GH_REPO=repo, GITHUB_ACTOR=owner)
+        self.decision.update(policy="owner-approved-runtime-only-v2.1.0", version=version,
+            accepted_rc=rc, source_commit=source, repository=repo, approved_by=owner,
+            build_manifest_sha256="a14d6c70e2acc959ce98a4fdc4969387a1f6f55b21c865bdb97f3c9e8d07f64c",
+            ci_run=48845830102, runtime_run=48845790497, package_run=48856261888,
+            limitations=["https://github.com/jacek4yang/rime-xhup-flow/issues/219"])
+        for label, run_id in (("ci", 48845830102), ("runtime", 48845790497), ("package", 48856261888)):
+            path = self.proofs / f"{label}-run.json"
+            run = json.loads(path.read_text())
+            run.update(id=run_id, head_sha=source, repository=dict(full_name=repo, owner=dict(login=owner)))
+            path.write_text(json.dumps(run))
+        return linux
+
+    def test_v210_exception_cannot_be_used_with_resealed_different_bytes(self):
+        self.configured_v210_exception_with_synthetic_bytes()
+        result = self.run_block()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("decision build manifest binding mismatch", result.stderr)
+        self.assertFalse((self.work / "artifacts/QUALIFICATION.json").exists())
+
+    def test_v210_exception_cannot_be_reused_with_other_release_identity(self):
+        self.configured_v210_exception_with_synthetic_bytes()
+        self.decision["source_commit"] = "e" * 40
+        result = self.run_block()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unsupported release qualification policy", result.stderr)
+
+    def test_v210_exception_rejects_unrecognized_owner(self):
+        self.configured_v210_exception_with_synthetic_bytes()
+        self.decision["approved_by"] = self.env["GITHUB_ACTOR"] = "not-the-owner"
+        result = self.run_block()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unsupported release qualification policy", result.stderr)
 
     def test_old_policy_is_not_authority_for_new_publication(self):
         self.decision.update(schema_version=1, policy="runtime-qualified-user-platform-testing-v1",

@@ -580,17 +580,19 @@ pub fn run(cli: Cli) -> Result<(), CliError> {
                     source: source.to_string(),
                 }
             })?;
+            let mut verified_policy = None;
             let violations = if let Some(path) = &args.runtime_qualification {
                 let bytes = fs::read(path).map_err(|source| CliError::AcceptanceRead {
                     path: path.clone(),
                     source,
                 })?;
-                let authorization = serde_json::from_slice(&bytes).map_err(|source| {
-                    CliError::AcceptanceInvalid {
-                        path: path.clone(),
-                        source: source.to_string(),
-                    }
-                })?;
+                let authorization: acceptance::runtime_qualification::Authorization =
+                    serde_json::from_slice(&bytes).map_err(|source| {
+                        CliError::AcceptanceInvalid {
+                            path: path.clone(),
+                            source: source.to_string(),
+                        }
+                    })?;
                 let context = acceptance::runtime_qualification::Context {
                     version: args
                         .expect_version
@@ -614,7 +616,12 @@ pub fn run(cli: Cli) -> Result<(), CliError> {
                         .expect("clap requires repository"),
                     actor: args.actor.as_deref().expect("clap requires actor"),
                 };
-                acceptance::runtime_qualification::verify(&manifest, &authorization, &context)
+                let violations =
+                    acceptance::runtime_qualification::verify(&manifest, &authorization, &context);
+                if violations.is_empty() {
+                    verified_policy = Some(authorization.policy);
+                }
+                violations
             } else if args.stable {
                 acceptance::provenance::verify(
                     &manifest,
@@ -632,13 +639,10 @@ pub fn run(cli: Cli) -> Result<(), CliError> {
                 acceptance::check_rc(&manifest)
             };
             if violations.is_empty() {
-                let mode = if args.runtime_qualification.is_some() {
-                    acceptance::runtime_qualification::POLICY
-                } else if args.stable {
-                    "stable"
-                } else {
-                    "rc"
-                };
+                let mode =
+                    verified_policy
+                        .as_deref()
+                        .unwrap_or(if args.stable { "stable" } else { "rc" });
                 println!(
                     "验收清单校验通过({mode} 门禁): {} v{}",
                     args.manifest.display(),

@@ -9,7 +9,7 @@ name: XHUP Flow RC Release
 # 行为:
 # - RC:构建当前源码版本;publish=true 时签名 Android 并创建草稿 Pre-release。
 # - stable:消费独立 Product Packaging run 的正式版本原字节;必须重新完成
-#   当前字节的平台验收、同源 CI 与全量原生证明，不从 RC 附件晋升。
+#   同源 CI 与全量原生证明；平台验收默认严格，2.1.0 仅按精确绑定的维护者决定披露例外。
 # - publish=false 不创建 tag/Release;所有公开版本仍须人工复核草稿。
 #
 # 签名如实标注:桌面产物未签名/未公证(仓库无相应凭据);Android 仅在
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "目标完整版本；RC 现构建，stable 必须是独立封存且重新验收的正式版本"
+        description: "目标完整版本；RC 现构建，stable 使用独立封存、通过发布资格校验的正式版本"
         required: true
       publish:
         description: "发布(创建草稿 Release;正式版非 prerelease;必须 main 分支)"
@@ -302,7 +302,15 @@ jobs:
           if [[ "$IS_RC" == "true" ]]; then
             banner="Release Candidate：尚未完成全部真实平台验收。UNVERIFIED 不代表 PASS，也不是全平台成熟正式版。"
           else
-            banner="正式版本：独立构建并重新验收当前版本字节，不重命名或晋升旧 RC 附件。"
+            policy="$(jq -er '.policy' artifacts/QUALIFICATION.json)"
+            case "$policy" in
+              full-platform-rebuilt-release-v1)
+                banner="正式版本：独立构建并重新验收当前版本字节，不重命名或晋升旧 RC 附件。" ;;
+              owner-approved-runtime-only-v2.1.0)
+                banner="正式版本（维护者批准的 v2.1.0 单次例外）：同源 CI、全量原生回归及封存校验通过。未进行完整四平台实机验收；Linux 有已知 GTK3 输入缺陷。"
+                ;;
+              *) exit 1 ;;
+            esac
           fi
           cat > "$notes" <<EOF
           # XHUP Flow v$VERSION
@@ -327,6 +335,14 @@ jobs:
           | Linux | ${ACC_LINUX:-UNVERIFIED} |
           | macOS | ${ACC_MACOS:-UNVERIFIED} |
           | Android | ${ACC_ANDROID:-UNVERIFIED} |
+          EOF
+          if [[ "$IS_RC" == "false" && "$policy" == "owner-approved-runtime-only-v2.1.0" ]]; then
+            {
+              printf '\n## 已知限制（不是 PASS）\n\n'
+              jq -er '.limitations[] | "- " + .' artifacts/QUALIFICATION.json
+            } >> "$notes"
+          fi
+          cat >> "$notes" <<EOF
 
           ## 下载资产
 
@@ -347,7 +363,7 @@ jobs:
 
           ## 安装、更新与恢复
 
-          先阅读[本次源码的安装说明](https://github.com/$GITHUB_REPOSITORY/blob/$SOURCE_COMMIT/docs/install-guide.zh-CN.md)。
+          先阅读本版本 Rime ZIP 内的 INSTALL.md（历史指南中的旧文件名不适用于此版本）。
           输入方案需要已有 Rime 前端及部署步骤；训练器无需 Rime。
           修改配置前备份，保留首次备份和用户词典，不覆盖无关方案或全局自定义项。
           Windows/macOS 安全提示须按系统正常流程处理，不应关闭系统防护。
