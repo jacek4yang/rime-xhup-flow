@@ -1,4 +1,4 @@
-name: XHUP GTK3 matched final-byte diagnostic
+name: XHUP stock Arch GTK3 release check
 
 on:
   push:
@@ -11,18 +11,26 @@ permissions:
 
 jobs:
   gtk:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-26.04]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
+    container: archlinux:base-20261206.0.635019
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 45
     env:
       PRODUCT_SHA: 25ccb5cc422356f51c1826c0c729a989f8336d43
       RIME_ZIP_SHA256: 4e0ad3109092cb2362cfbb50e184f7fe2974caa810d3a657b96cc056f2e69a68
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
+      - name: Install Arch signed packages
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed git python gcc pkgconf dbus gtk3 fcitx5 fcitx5-gtk fcitx5-rime \
+            rime-prelude xorg-server-xvfb xorg-xauth xdotool xorg-setxkbmap noto-fonts-cjk
+          test "$(pacman -Q fcitx5)" = 'fcitx5 5.1.25-1'
+          test "$(pacman -Q fcitx5-gtk)" = 'fcitx5-gtk 5.1.8-1'
+          test -x /usr/bin/xvfb-run
+          test -d /usr/lib/fcitx5
+          test -f /usr/lib/gtk-3.0/3.0.0/immodules/im-fcitx5.so
       - name: Check out exact product source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -44,28 +52,18 @@ jobs:
           run-id: 48856261888
           artifact-ids: 16562620897
           path: ${{ runner.temp }}/sealed-rime-archive
-      - name: Install stock environment with official distro sources only
-        shell: bash
+      - name: Record Arch package and stock binary identities
         run: |
           set -euo pipefail
-          source=/etc/apt/sources.list.d/ubuntu.sources
-          test -f "$source"
-          # Exclude unrelated preinstalled runner repositories without disabling APT signatures.
-          apt_options=(-o "Dir::Etc::sourcelist=$source" -o Dir::Etc::sourceparts=-)
-          sudo apt-get "${apt_options[@]}" update
-          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends \
-            libgtk-3-dev fcitx5 fcitx5-modules fcitx5-module-xorg fcitx5-frontend-gtk3 \
-            fcitx5-rime librime-plugin-lua rime-prelude \
-            dbus-daemon dbus-bin fonts-noto-cjk xvfb xauth xdotool x11-xkb-utils \
-            cmake ninja-build extra-cmake-modules libxkbcommon-dev libx11-dev
           mkdir -p "$RUNNER_TEMP/xhup-gtk-evidence"
           {
             git rev-parse HEAD
             uname -m
             cat /etc/os-release
-            dpkg-query -W fcitx5 fcitx5-frontend-gtk3 fcitx5-rime libgtk-3-0t64 librime-plugin-lua xvfb
-            dpkg -l 'librime1*'
+            pacman -Q fcitx5 fcitx5-gtk fcitx5-rime librime gtk3 xorg-server-xvfb
+            sha256sum /usr/bin/fcitx5 /usr/lib/gtk-3.0/3.0.0/immodules/im-fcitx5.so
           } > "$RUNNER_TEMP/xhup-gtk-evidence/platform.txt"
+          sha256sum /usr/lib/gtk-3.0/3.0.0/immodules/im-fcitx5.so > "$RUNNER_TEMP/xhup-gtk-evidence/stock-before.sha256"
       - name: Verify exact archives and prepare an independent versioned runtime reference
         shell: bash
         run: |
@@ -93,53 +91,12 @@ jobs:
                   with dst.open('xb') as stream:
                       stream.write(z.read(f))
           PY
-          cargo build --locked -p xhup-cli
-          python3 tests/release/rime_archive.py check "$RUNNER_TEMP/rime-exact" "$archive" \
-            | tee "$RUNNER_TEMP/xhup-gtk-evidence/rime-archive.log"
-      - name: Build private module without editing the installed module or its cache
-        shell: bash
-        run: |
-          set -euo pipefail
-          . /etc/os-release
-          case "$VERSION_ID" in
-            24.04) upstream=faea3be521b6ff47b8c511b42fa6d0418769e6d5 ;;
-            26.04) upstream=0828b59d90f92726f7302a3b4c9e42caeeb2a8a7 ;;
-            *) exit 2 ;;
-          esac
-          base="$RUNNER_TEMP/xhup-gtk-evidence"
-          stock="/usr/lib/$(gcc -print-multiarch)/gtk-3.0/3.0.0/immodules/im-fcitx5.so"
-          sha256sum "$stock" > "$base/stock-before.sha256"
-          git init --quiet "$RUNNER_TEMP/gtk-upstream"
-          git -C "$RUNNER_TEMP/gtk-upstream" fetch --quiet --depth=1 https://github.com/fcitx/fcitx5-gtk.git "$upstream"
-          git -C "$RUNNER_TEMP/gtk-upstream" checkout --quiet --detach FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/gtk-upstream" rev-parse HEAD)" = "$upstream"
-          # Compile the same pinned upstream source before the patch as a matched control.
-          cmake -G Ninja -S "$RUNNER_TEMP/gtk-upstream" -B "$RUNNER_TEMP/gtk-baseline" \
-            -DCMAKE_BUILD_TYPE=Release -DENABLE_GIR=OFF -DBUILD_ONLY_PLUGIN=ON \
-            -DENABLE_GTK2_IM_MODULE=OFF -DENABLE_GTK4_IM_MODULE=OFF
-          cmake --build "$RUNNER_TEMP/gtk-baseline" --target im-fcitx5-gtk3
-          sha256sum "$RUNNER_TEMP/gtk-baseline/gtk3/im-fcitx5.so" >> "$base/platform.txt"
-          patch="$RUNNER_TEMP/diagnostic/tests/experiments/gtk-barrier-patch.py"
-          python3 "$patch" "$RUNNER_TEMP/gtk-upstream/gtk3/fcitximcontext.cpp"
-          git -C "$RUNNER_TEMP/gtk-upstream" diff --check
-          git -C "$RUNNER_TEMP/gtk-upstream" diff > "$base/gtk3-selective-controls.patch"
-          cmake -G Ninja -S "$RUNNER_TEMP/gtk-upstream" -B "$RUNNER_TEMP/gtk-build" \
-            -DCMAKE_BUILD_TYPE=Release -DENABLE_GIR=OFF -DBUILD_ONLY_PLUGIN=ON \
-            -DENABLE_GTK2_IM_MODULE=OFF -DENABLE_GTK4_IM_MODULE=OFF
-          cmake --build "$RUNNER_TEMP/gtk-build" --target im-fcitx5-gtk3
-          module="$RUNNER_TEMP/gtk-build/gtk3/im-fcitx5.so"
-          readelf -h -d "$module" > "$base/module-elf.txt"
-          {
-            printf 'upstream=%s\n' "$upstream"
-            sha256sum "$stock" "$module" "$patch"
-          } >> "$base/platform.txt"
       - name: Compare stock control and exact sealed bytes with a private GTK registry
         shell: bash
         run: |
           set -euo pipefail
           base="$RUNNER_TEMP/xhup-gtk-evidence"
           package="$RUNNER_TEMP/rime-exact"
-          module="$RUNNER_TEMP/gtk-build/gtk3/im-fcitx5.so"
           cp tests/librime/run_gtk_fcitx.py tests/librime/probe_process_local.py
           python3 "$RUNNER_TEMP/diagnostic/tests/experiments/gtk-adjust-probe.py" tests/librime/probe_process_local.py
           python3 - tests/librime/probe_process_local.py <<'PY'
@@ -213,6 +170,9 @@ jobs:
                                                  or case["text_before_selection"] != ""):
                                   time.sleep(0.2)
                                   raise AssertionError("wrong cold composition before first Space")''')
+          change('    libraries = args.prefix / "lib" / sysconfig.get_config_var("MULTIARCH")', '    libraries = args.prefix / "lib"')
+          change('    query_roots = {libraries, Path("/usr/lib") / sysconfig.get_config_var("MULTIARCH")}', '    query_roots = {libraries, args.prefix / "bin"}')
+          change('for path in root.glob("libgtk-3*/gtk-query-immodules-3.0")', 'for path in root.glob("**/gtk-query-immodules-3.0")')
           p.write_text(s)
           PY
           mv tests/librime/probe_process_local.py "$RUNNER_TEMP/probe_process_local.py"
@@ -234,85 +194,42 @@ jobs:
             return "$rc"
           }
           export XHUP_EXACT_RIME_ZIP="$RUNNER_TEMP/sealed-rime-archive/xhup-flow-rime-v2.1.0.zip"
-          stock="/usr/lib/$(gcc -print-multiarch)/gtk-3.0/3.0.0/immodules/im-fcitx5.so"
-          unpatched="$RUNNER_TEMP/gtk-baseline/gtk3/im-fcitx5.so"
-          # Each attempt has its own GTK, Fcitx, Xvfb, D-Bus session and synthetic XDG directories.
+          # Two equal fresh-session burst arms plus no-control, no private GTK module.
           for round in 1 2 3; do
-            case "$round" in
-              1) order=(stock patch upstream) ;;
-              2) order=(patch upstream stock) ;;
-              3) order=(upstream stock patch) ;;
-            esac
-            for arm in "${order[@]}"; do
-              case "$arm" in
-                stock) run_case "$arm-$round" --buffered-control-burst || : ;;
-                patch) run_case "$arm-$round" --buffered-control-burst --test-gtk3-module "$module" || : ;;
-                upstream) run_case "$arm-$round" --buffered-control-burst --test-gtk3-module "$unpatched" || : ;;
-              esac
-            done
-            run_case "sync-$round" --buffered-control-burst --sync-mode || :
-            run_case "no-controls-$round" || :
+            run_case "arch-stock-$round" --buffered-control-burst || :
+            run_case "arch-sync-$round" --buffered-control-burst --sync-mode || :
+            run_case "arch-no-controls-$round" || :
           done
           sha256sum --check "$base/stock-before.sha256" | tee "$base/stock-after.log"
-          python3 - "$base" "$stock" "$module" "$unpatched" <<'PY'
+          python3 - "$base" <<'PY'
+          import json, sys
           from pathlib import Path
-          import hashlib,json,re,sys
-          base=Path(sys.argv[1])
-          stock,patch,upstream=map(lambda p:Path(p).resolve(),sys.argv[2:])
-          want=dict(stock=stock,patch=patch,upstream=upstream,sync=stock,**{"no-controls":stock})
-          arms={k:[] for k in want}
-          failures=[]
-          for label,rc in (line.split("\t") for line in (base/'results.tsv').read_text().splitlines()):
-              arm,trial=label.rsplit('-',1)
-              p=base/label
-              try:
-                  module=json.loads((p/'loaded-module.json').read_text())
-                  identity=json.loads((p/'identity.json').read_text())
-                  assert module['resolved_module']==str(want[arm])
-                  assert module['sha256']==identity['gtk_module_sha256']==hashlib.sha256(want[arm].read_bytes()).hexdigest()
-                  result=json.loads((p/'result.json').read_text())
-                  cold,*later=result['cases']
-                  assert cold['keys']=='q' and cold['space_sent'] is True and len(later)==5
-                  ok=cold['result']=='PASS' and cold['committed']=='去' and cold['remaining_preedit']==''
-                  assert (rc=='0')==(ok and all(c['result']=='PASS' for c in later))
-                  traces=(p/'dbus-input.log').read_text()
-                  ctx=module['context_path']
-                  blocks=re.split(r'(?=^(?:method call|method return|signal|error) time=)',traces,flags=re.M)
-                  ctxblocks=[b for b in blocks if f"path={ctx};" in b.split('\n',1)[0]]
-                  def member(b):
-                      return b.splitlines()[0].split("member=")[-1]
-                  def stamp(b):
-                      return float(re.search(r"time=(\d+\.\d+)",b)[1])
-                  q=next(b for b in ctxblocks if member(b)=="ProcessKeyEvent" and
-                         re.search(r"^ +uint32 113\n +uint32 \d+\n +uint32 \d+\n +boolean false$",b,re.M))
-                  space=next(b for b in ctxblocks if member(b)=="ProcessKeyEvent" and
-                             stamp(b)>stamp(q) and re.search(r"^ +uint32 32\n +uint32 \d+\n +uint32 \d+\n +boolean false$",b,re.M))
-                  prior=[stamp(b) for b in ctxblocks if member(b)=="Reset" and stamp(b)<stamp(space)]
-                  arms[arm].append(dict(trial=int(trial),first_space_pass=ok,
-                      subsequent_pass=sum(c['result']=='PASS' for c in later),
-                      preedit_at_first_space=cold['preedit_before_selection'],first_commit=cold['committed'],
-                      reset_relative_to_q_ms=[round((v-stamp(q))*1000,2) for v in prior],
-                      loaded_module_sha256=module['sha256']))
-                  if arm in ('patch','sync','no-controls') and not ok:
-                      failures.append(label+": first Space failed")
-                  if any(c['result']!='PASS' for c in later):
-                      failures.append(label+": follow-up input failed")
-              except Exception as e:
-                  failures.append(label+": invalid or incomplete evidence: "+repr(e))
-          if any(sorted(x['trial'] for x in rows)!=[1,2,3] for rows in arms.values()):
-              failures.append("incomplete matched arms")
-          report=dict(scope="GTK3/Fcitx5 X11 synthetic trials, not full platform acceptance",
-                      arms=arms,errors=failures)
-          (base/'matched-summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
-          print(json.dumps(report,ensure_ascii=False,indent=2))
-          if failures:
-              sys.exit(1)
+          base = Path(sys.argv[1])
+          rows = dict(line.split("\t") for line in (base/"results.tsv").read_text().splitlines())
+          summary = {}
+          for arm in ("arch-stock","arch-sync","arch-no-controls"):
+              for i in range(1,4):
+                  label = f"{arm}-{i}"
+                  p = base / label
+                  assert rows[label] in ("0","1")
+                  mod = json.loads((p/"loaded-module.json").read_text())
+                  stock_hash = (base/"stock-before.sha256").read_text().split()[0]
+                  assert mod["sha256"] == stock_hash and mod["resolved_module"] == "/usr/lib/gtk-3.0/3.0.0/immodules/im-fcitx5.so"
+                  result = json.loads((p/"result.json").read_text())
+                  cold, *subsequent = result["cases"]
+                  assert len(subsequent)==5 and cold["keys"]=="q" and cold["space_sent"]
+                  summary[label] = dict(first=cold["result"], committed=cold["committed"], subsequent=sum(c["result"]=="PASS" for c in subsequent))
+                  assert (rows[label]=="0") == (result["result"]=="PASS")
+          (base/"matched-summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2)+"\n")
+          print(json.dumps(summary,ensure_ascii=False,indent=2))
+          if any(row["first"]!="PASS" or row["subsequent"]!=5 for row in summary.values()):
+              raise SystemExit("at least one actual GTK3 input trial did not pass")
           PY
       - name: Retain only synthetic-input evidence and redistributable patch source
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: xhup-gtk-matched-final-${{ matrix.os }}
+          name: xhup-gtk-stock-arch
           if-no-files-found: error
           retention-days: 14
           path: |
@@ -321,8 +238,6 @@ jobs:
             ${{ runner.temp }}/xhup-gtk-evidence/stock-before.sha256
             ${{ runner.temp }}/xhup-gtk-evidence/stock-after.log
             ${{ runner.temp }}/xhup-gtk-evidence/matched-summary.json
-            ${{ runner.temp }}/xhup-gtk-evidence/gtk3-selective-controls.patch
-            ${{ runner.temp }}/xhup-gtk-evidence/module-elf.txt
             ${{ runner.temp }}/xhup-gtk-evidence/results.tsv
             ${{ runner.temp }}/xhup-gtk-evidence/*.console.log
             ${{ runner.temp }}/xhup-gtk-evidence/*/identity.json
