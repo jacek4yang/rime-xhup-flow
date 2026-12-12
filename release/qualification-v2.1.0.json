@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "policy": "owner-approved-runtime-only-v2.1.0",
+  "version": "2.1.0",
+  "accepted_rc": "2.1.0-rc.1",
+  "source_commit": "25ccb5cc422356f51c1826c0c729a989f8336d43",
+  "build_manifest_sha256": "a14d6c70e2acc959ce98a4fdc4969387a1f6f55b21c865bdb97f3c9e8d07f64c",
+  "repository": "jacek4yang/rime-xhup-flow",
+  "approved_by": "jacek4yang",
+  "approved_at": "2026-12-12T05:07:46Z",
+  "rationale": "Owner requested public v2.1.0 stable with manual platform acceptance deferred. Publish only the sealed 2.1.0 payload with independently verified same-source CI and full native regression.",
+  "limitations": [
+    "Windows、macOS、Linux、Android 均未做完整实机安装、升级及输入验收；UNVERIFIED 不代表通过。",
+    "Linux GTK3/X11 下，Fcitx 原装模块在快速编辑键后可能清空组合输入；Ubuntu 24.04/26.04 和 Arch 环境可复现。详见 https://github.com/jacek4yang/rime-xhup-flow/issues/219 与 https://github.com/jacek4yang/rime-xhup-flow/actions/runs/48870593992 。发布包不含前端修复。",
+    "Windows Trainer 未签名；macOS Trainer 未签名、未公证；Android 两个 APK 已签名。"
+  ],
+  "ci_run": 48845830102,
+  "runtime_run": 48845790497,
+  "package_run": 48856261888
+}

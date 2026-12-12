@@ -1,7 +1,7 @@
-//! Full-platform qualification bound to fresh versioned payload bytes.
-//! Successful same-source GitHub runs and independently recollected full coverage
-//! supplement platform receipts; they never replace hardware acceptance.
-use super::{AcceptanceManifest, Violation, check_stable, provenance};
+//! Qualification bound to fresh versioned payload bytes and same-source workflow proofs.
+use super::{
+    AcceptanceManifest, CheckState, Violation, check_stable_with_platform_policy, provenance,
+};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
@@ -9,6 +9,33 @@ use std::path::Path;
 
 /// Versioned strict policy; historical platform waivers cannot qualify new builds.
 pub const POLICY: &str = "full-platform-rebuilt-release-v1";
+const V210_POLICY: &str = "owner-approved-runtime-only-v2.1.0";
+const V210_SOURCE: &str = "25ccb5cc422356f51c1826c0c729a989f8336d43";
+const V210_SEAL: &str = "a14d6c70e2acc959ce98a4fdc4969387a1f6f55b21c865bdb97f3c9e8d07f64c";
+const V210_KNOWN_LIMITATION: &str = "https://github.com/jacek4yang/rime-xhup-flow/issues/219";
+
+fn is_v210_exception(a: &Authorization, context: &Context<'_>) -> bool {
+    a.policy == V210_POLICY
+        && a.version == "2.1.0"
+        && a.accepted_rc == "2.1.0-rc.1"
+        && a.source_commit == V210_SOURCE
+        && a.build_manifest_sha256 == V210_SEAL
+        && a.approved_by == "jacek4yang"
+        && a.repository == "jacek4yang/rime-xhup-flow"
+        && context.actor == "jacek4yang"
+        && context.repository == a.repository
+        && context.source == V210_SOURCE
+        && context.version == "2.1.0"
+        && (a.ci_run, a.runtime_run, a.package_run) == (48845830102, 48845790497, 48856261888)
+        && a.limitations
+            .iter()
+            .any(|item| item.contains(V210_KNOWN_LIMITATION))
+}
+
+fn v210_defers(platform: &str, check: &str, state: CheckState) -> bool {
+    state == CheckState::Unverified
+        || (state == CheckState::Fail && platform == "linux" && check == "flow_sentence_input")
+}
 
 /// Reviewed release decision. It does not manufacture any PASS evidence.
 #[derive(Debug, Deserialize, Serialize)]
@@ -155,7 +182,7 @@ fn check(
 ) -> Result<(), String> {
     let a = authorization;
     require(
-        a.schema_version == 2 && a.policy == POLICY,
+        a.schema_version == 2 && (a.policy == POLICY || is_v210_exception(a, context)),
         "unsupported release qualification policy",
     )?;
     require(
@@ -190,6 +217,19 @@ fn check(
             && a.limitations.iter().all(|s| !s.trim().is_empty()),
         "explicit rationale and disclosed limitations are required",
     )?;
+    if is_v210_exception(a, context) {
+        require(
+            manifest.platforms.iter().any(|entry| {
+                entry.platform == "linux"
+                    && entry.checks.get("flow_sentence_input") == Some(&CheckState::Fail)
+                    && entry
+                        .evidence
+                        .as_deref()
+                        .is_some_and(|s| !s.trim().is_empty())
+            }),
+            "the reproduced Linux GTK3 failure must stay visible in the v2.1.0 receipt",
+        )?;
+    }
     let ci = check_run(
         &context.proofs.join("ci-run.json"),
         a.ci_run,
@@ -263,7 +303,11 @@ pub fn verify(
     context: &Context<'_>,
 ) -> Vec<Violation> {
     let decision = check(manifest, authorization, context);
-    let mut violations = check_stable(manifest, context.version);
+    let v210 = decision.is_ok() && is_v210_exception(authorization, context);
+    let mut violations =
+        check_stable_with_platform_policy(manifest, context.version, |platform, check, state| {
+            v210 && v210_defers(platform, check, state)
+        });
     if let Err(message) = decision {
         violations.push(Violation {
             platform: None,
@@ -272,4 +316,68 @@ pub fn verify(
         });
     }
     provenance::verify_with_checks(manifest, context.source, context.artifacts, violations)
+}
+
+// Synthetic tests exercise release authorization logic, not platform acceptance.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v210_defers_only_missing_receipts_and_the_disclosed_linux_failure() {
+        assert!(v210_defers(
+            "windows",
+            "clean_install",
+            CheckState::Unverified
+        ));
+        assert!(v210_defers(
+            "linux",
+            "flow_sentence_input",
+            CheckState::Fail
+        ));
+        assert!(!v210_defers("linux", "clean_install", CheckState::Fail));
+        assert!(!v210_defers(
+            "windows",
+            "flow_sentence_input",
+            CheckState::Fail
+        ));
+        assert!(!v210_defers(
+            "android",
+            "trainer_lifecycle",
+            CheckState::NotApplicable
+        ));
+    }
+
+    #[test]
+    fn exception_matches_only_exact_source_seal_owner_and_run_ids() {
+        let mut auth: Authorization = serde_json::from_value(serde_json::json!({
+            "schema_version": 2, "policy": V210_POLICY, "version": "2.1.0",
+            "accepted_rc": "2.1.0-rc.1", "source_commit": V210_SOURCE,
+            "build_manifest_sha256": V210_SEAL, "repository": "jacek4yang/rime-xhup-flow",
+            "approved_by": "jacek4yang", "approved_at": "2026-12-12T05:07:46Z",
+            "rationale": "SYNTHETIC", "limitations": [V210_KNOWN_LIMITATION],
+            "ci_run": 48845830102u64, "runtime_run": 48845790497u64, "package_run": 48856261888u64
+        }))
+        .unwrap();
+        let mut ctx = Context {
+            version: "2.1.0",
+            source: V210_SOURCE,
+            repository: "jacek4yang/rime-xhup-flow",
+            actor: "jacek4yang",
+            artifacts: Path::new("not-read"),
+            proofs: Path::new("not-read"),
+        };
+        assert!(is_v210_exception(&auth, &ctx));
+        ctx.version = "2.1.1";
+        assert!(!is_v210_exception(&auth, &ctx));
+        ctx.version = "2.1.0";
+        ctx.actor = "other";
+        assert!(!is_v210_exception(&auth, &ctx));
+        ctx.actor = "jacek4yang";
+        auth.package_run += 1;
+        assert!(!is_v210_exception(&auth, &ctx));
+        auth.package_run -= 1;
+        auth.build_manifest_sha256 = "f".repeat(64);
+        assert!(!is_v210_exception(&auth, &ctx));
+    }
 }

@@ -1,0 +1,159 @@
+{
+  "schema_version": 3,
+  "version": "2.1.0",
+  "accepted_rc": "2.1.0-rc.1",
+  "source_commit": "25ccb5cc422356f51c1826c0c729a989f8336d43",
+  "build_manifest_sha256": "a14d6c70e2acc959ce98a4fdc4969387a1f6f55b21c865bdb97f3c9e8d07f64c",
+  "artifacts": [
+    {
+      "name": "BUILD-INFO.txt",
+      "sha256": "de2817870c8d9d58d5a0634cbce069bd04645751aac33be51fe506859b6371ff"
+    },
+    {
+      "name": "CANONICAL-SHA256SUMS.txt",
+      "sha256": "d6418b5b94c846143ed11225ceffd8fe06c9cc8b0655421741c6ca38b32d0246"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "sha256": "07f1b9775c9fa1071ac71bbbda503f6c3dd263377740d8001f497d7c93152c7a"
+    },
+    {
+      "name": "xhup-flow-rime-v2.1.0.zip",
+      "sha256": "4e0ad3109092cb2362cfbb50e184f7fe2974caa810d3a657b96cc056f2e69a68"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-android-arm64.apk",
+      "sha256": "4875704d83900caa1750d9476b4ed6140f066702688ee4d3cec679e94d58cbcc"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-android-universal.apk",
+      "sha256": "e3237dd4dbc2907a793f2e10285b1be1ee0449c34b588f1e6f46518968e9704f"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-linux-amd64.deb",
+      "sha256": "709b785acd0cb3f02d6a0b81da8718310717f3bab92afa58710503cdec899200"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-linux-x86_64.rpm",
+      "sha256": "b1f7e0252f6c273e93c8f43a41b9f6686f6fb48b91437711866062e32af9f174"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-macos-universal.dmg",
+      "sha256": "747666ddf0292753a13f8d00fdd6a33628e0593f24a8ecb6d48ed91b9fabc74a"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-windows-x64-setup.exe",
+      "sha256": "165c2bab6ee78241583db04c6eb192b7479be5dd880546d933407bd60b1d17f3"
+    },
+    {
+      "name": "xhup-flow-trainer-v2.1.0-windows-x64.msi",
+      "sha256": "47fbdf2a30e617cd5f09127ea669bcd52f498a62768dbf49a378b357af1e5a11"
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "windows",
+      "frontend": "Weasel (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "x64",
+      "artifact": "xhup-flow-trainer-v2.1.0-windows-x64-setup.exe",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "flow_sentence_input": "UNVERIFIED",
+        "joint_decoder_neutrality": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "static_fallback": "UNVERIFIED",
+        "static_smoke": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED"
+      },
+      "evidence": null,
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    },
+    {
+      "platform": "linux",
+      "frontend": "Fcitx5-Rime (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "amd64",
+      "artifact": "xhup-flow-trainer-v2.1.0-linux-amd64.deb",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "flow_sentence_input": "FAIL",
+        "joint_decoder_neutrality": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "static_fallback": "UNVERIFIED",
+        "static_smoke": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED"
+      },
+      "evidence": "GitHub Actions 48870593992 / 48933826987: isolated stock GTK3/Fcitx X11 fails to commit after editing-key burst; not a full Linux platform receipt.",
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    },
+    {
+      "platform": "macos",
+      "frontend": "Squirrel (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "universal",
+      "artifact": "xhup-flow-trainer-v2.1.0-macos-universal.dmg",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "flow_sentence_input": "UNVERIFIED",
+        "joint_decoder_neutrality": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "static_fallback": "UNVERIFIED",
+        "static_smoke": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED"
+      },
+      "evidence": null,
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    },
+    {
+      "platform": "android",
+      "frontend": "Fcitx5-Rime (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "arm64",
+      "artifact": "xhup-flow-trainer-v2.1.0-android-arm64.apk",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "flow_sentence_input": "UNVERIFIED",
+        "joint_decoder_neutrality": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "static_fallback": "UNVERIFIED",
+        "static_smoke": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED"
+      },
+      "evidence": null,
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    }
+  ]
+}

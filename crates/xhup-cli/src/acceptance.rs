@@ -356,6 +356,16 @@ pub fn check_rc(manifest: &AcceptanceManifest) -> Vec<Violation> {
 /// stable 策略校验: schema 3、同 core RC、全部 PASS 及当前构建证据。
 /// 这只是纯数据校验;发布必须调用 provenance::verify 校验独立来源和真实附件。
 pub fn check_stable(manifest: &AcceptanceManifest, expected_version: &str) -> Vec<Violation> {
+    check_stable_with_platform_policy(manifest, expected_version, |_, _, _| false)
+}
+
+/// The platform decision may only defer individual statuses after independent
+/// release authorization. Structural checks and payload binding are not waived.
+fn check_stable_with_platform_policy(
+    manifest: &AcceptanceManifest,
+    expected_version: &str,
+    can_defer: impl Fn(&str, &str, CheckState) -> bool,
+) -> Vec<Violation> {
     let mut violations = validate_structure(manifest);
     if manifest.schema_version != 3 {
         violations.push(Violation {
@@ -413,6 +423,9 @@ pub fn check_stable(manifest: &AcceptanceManifest, expected_version: &str) -> Ve
     {
         for entry in &manifest.platforms {
             for (key, state) in &entry.checks {
+                if can_defer(&entry.platform, key, *state) {
+                    continue;
+                }
                 match state {
                     CheckState::Pass | CheckState::NotApplicable => {}
                     CheckState::Fail => violations.push(Violation {
