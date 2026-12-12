@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/xhup-gtk-evidence"
           {
-            git rev-parse HEAD
+            git -c "safe.directory=$PWD" rev-parse HEAD
             uname -m
             cat /etc/os-release
             pacman -Q fcitx5 fcitx5-gtk fcitx5-rime librime gtk3 xorg-server-xvfb
@@ -68,10 +68,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
-          test "$(git -C diagnostic rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -c "safe.directory=$PWD" rev-parse HEAD)" = "$PRODUCT_SHA"
+          test "$(git -c "safe.directory=$PWD/diagnostic" -C diagnostic rev-parse HEAD)" = "$GITHUB_SHA"
           mv diagnostic "$RUNNER_TEMP/diagnostic"
-          test -z "$(git status --porcelain)"
+          test -z "$(git -c "safe.directory=$PWD" status --porcelain)"
           archive="$RUNNER_TEMP/sealed-rime-archive/xhup-flow-rime-v2.1.0.zip"
           printf '%s  %s\n' "$RIME_ZIP_SHA256" "$archive" | sha256sum --check \
             | tee "$RUNNER_TEMP/xhup-gtk-evidence/rime-archive.sha256"
@@ -173,6 +173,8 @@ jobs:
           change('    libraries = args.prefix / "lib" / sysconfig.get_config_var("MULTIARCH")', '    libraries = args.prefix / "lib"')
           change('    query_roots = {libraries, Path("/usr/lib") / sysconfig.get_config_var("MULTIARCH")}', '    query_roots = {libraries, args.prefix / "bin"}')
           change('for path in root.glob("libgtk-3*/gtk-query-immodules-3.0")', 'for path in root.glob("**/gtk-query-immodules-3.0")')
+          assert s.count('["git", "-C", str(args.source_root)') == 2
+          s = s.replace('["git", "-C", str(args.source_root)', '["git", "-c", f"safe.directory={args.source_root}", "-C", str(args.source_root)')
           p.write_text(s)
           PY
           mv tests/librime/probe_process_local.py "$RUNNER_TEMP/probe_process_local.py"
@@ -181,7 +183,7 @@ jobs:
           ln -s "$PWD/tests/release" "$RUNNER_TEMP/probe/tests/release"
           cp tests/librime/gtk_input_probe.c "$RUNNER_TEMP/probe/tests/librime/"
           cp "$RUNNER_TEMP/probe_process_local.py" "$RUNNER_TEMP/probe/tests/librime/"
-          test -z "$(git status --porcelain)"
+          test -z "$(git -c "safe.directory=$PWD" status --porcelain)"
           run_case() {
             local label=$1
             shift
