@@ -31,6 +31,7 @@ mod lua_build;
 mod lua_hints;
 mod merged_ranking;
 mod mixed_prefix_index;
+pub use mixed_prefix_index::PAGES as MIXED_PREFIX_PAGES;
 mod package;
 mod primary_shortcuts;
 mod reachability;

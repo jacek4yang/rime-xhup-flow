@@ -36,7 +36,7 @@ def require_joint(contents):
         raise ValueError("Expected one bounded native writer")
     required = {"guard", "joint_policy", "native_tail", "joint_decoder", "mixed_words",
                 "prefix_index", "data/mixed_prefixes", "data/joint_scores", "data/native_edges"}
-    required.update(f"data/prefix_{i:02d}" for i in range(16))
+    required.update(f"data/prefix_{i:02d}" for i in range(48))
     if not all(contents.get(f"lua/xhup_flow/{name}.lua") for name in required):
         raise ValueError("Missing joint engine or projection")
     for name, data in contents.items():

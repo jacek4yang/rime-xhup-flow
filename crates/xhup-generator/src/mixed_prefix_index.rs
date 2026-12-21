@@ -20,7 +20,8 @@ macro_rules! page {
     };
 }
 
-pub(crate) const PAGES: [(&str, &str); 16] = [
+/// Runtime module and package path of each read-only sound prefix page.
+pub const PAGES: [(&str, &str); 48] = [
     page!("00"),
     page!("01"),
     page!("02"),
@@ -37,6 +38,38 @@ pub(crate) const PAGES: [(&str, &str); 16] = [
     page!("13"),
     page!("14"),
     page!("15"),
+    page!("16"),
+    page!("17"),
+    page!("18"),
+    page!("19"),
+    page!("20"),
+    page!("21"),
+    page!("22"),
+    page!("23"),
+    page!("24"),
+    page!("25"),
+    page!("26"),
+    page!("27"),
+    page!("28"),
+    page!("29"),
+    page!("30"),
+    page!("31"),
+    page!("32"),
+    page!("33"),
+    page!("34"),
+    page!("35"),
+    page!("36"),
+    page!("37"),
+    page!("38"),
+    page!("39"),
+    page!("40"),
+    page!("41"),
+    page!("42"),
+    page!("43"),
+    page!("44"),
+    page!("45"),
+    page!("46"),
+    page!("47"),
 ];
 
 type Buckets<'a> = BTreeMap<(usize, &'a str), BTreeSet<&'a str>>;
@@ -66,24 +99,40 @@ pub(crate) fn generate(flow: &str) -> Result<(Index, String), LuaBuildError> {
                 .insert(&code[2..length]);
         }
     }
-    // Three- and four-character buckets account for over 97% of the
-    // index. Partition them by the first sound, independent of evaluation
-    // data. All other buckets fit in the small always-validated root.
+    // The two largest widths account for over 97% of the index. Keep
+    // each first sound on one page. Largest buckets go to the lightest
+    // page first, with stable ties by sound then page number.
+    let mut weights = BTreeMap::<&str, usize>::new();
+    for (&(size, key), suffixes) in &buckets {
+        if size == 6 || size == 8 {
+            *weights.entry(key).or_default() += (size - 2) * suffixes.len();
+        }
+    }
+    let mut weighted: Vec<_> = weights.into_iter().collect();
+    weighted.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+    let mut loads = [0; PAGES.len()];
+    let mut slots = BTreeMap::new();
+    for (key, bytes) in weighted {
+        let slot = (0..PAGES.len()).min_by_key(|&i| loads[i]).unwrap();
+        loads[slot] += bytes;
+        slots.insert(key, slot);
+    }
     let mut pages: [Buckets; PAGES.len()] = std::array::from_fn(|_| Buckets::new());
     let mut base = Buckets::new();
     for ((size, key), suffixes) in buckets {
         if size == 6 || size == 8 {
-            let slot = ((key.as_bytes()[0] - b'a') as usize * 26
-                + (key.as_bytes()[1] - b'a') as usize)
-                % PAGES.len();
-            pages[slot].insert((size, key), suffixes);
+            pages[slots[key]].insert((size, key), suffixes);
         } else {
             base.insert((size, key), suffixes);
         }
     }
     let mut out =
-        String::from("local index = { policy = 'xhup-exact-sound-prefix-v2', widths = {\n");
+        String::from("local index = { policy = 'xhup-exact-sound-prefix-v3', widths = {\n");
     write_buckets(&mut out, base);
+    out.push_str("}, slots = {\n");
+    for (key, slot) in slots {
+        writeln!(out, "  ['{key}'] = {},", slot + 1).unwrap();
+    }
     out.push_str("}, pages = {\n");
     let mut parts = Vec::new();
     for ((module, filename), buckets) in PAGES.into_iter().zip(pages) {
@@ -139,6 +188,8 @@ mod tests {
                 .unwrap();
         assert!(out.root.contains("  [2] = {\n    ['aa'] = '',"));
         assert!(out.root.contains("  [4] = {\n    ['aa'] = 'aabb',"));
+        assert!(out.root.contains("  ['aa'] = 1,"));
+        assert_eq!(out.pages.len(), 48);
         assert!(out.pages[0].2.contains("  [6] = {\n    ['aa'] = 'bbcc',"));
         assert!(!out.root.contains("['dj']"));
         assert!(out.root.contains(&id));

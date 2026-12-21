@@ -29,40 +29,33 @@ pub const CORE_RIME_FILES: &[&str] = &[
 ];
 
 /// XHUP Flow Lua 运行时模块清单。
-pub const LUA_RUNTIME_FILES: &[&str] = &[
-    "lua/xhup_flow/annotation.lua",
-    "lua/xhup_flow/quick_hint.lua",
-    "lua/xhup_flow/context_ranker.lua",
-    "lua/xhup_flow/user_memory.lua",
-    "lua/xhup_flow/joint_decoder.lua",
-    "lua/xhup_flow/native_tail.lua",
-    "lua/xhup_flow/guard.lua",
-    "lua/xhup_flow/joint_policy.lua",
-    "lua/xhup_flow/mixed_words.lua",
-    "lua/xhup_flow/prefix_index.lua",
-    "lua/xhup_flow/data/mixed_prefixes.lua",
-    "lua/xhup_flow/data/prefix_00.lua",
-    "lua/xhup_flow/data/prefix_01.lua",
-    "lua/xhup_flow/data/prefix_02.lua",
-    "lua/xhup_flow/data/prefix_03.lua",
-    "lua/xhup_flow/data/prefix_04.lua",
-    "lua/xhup_flow/data/prefix_05.lua",
-    "lua/xhup_flow/data/prefix_06.lua",
-    "lua/xhup_flow/data/prefix_07.lua",
-    "lua/xhup_flow/data/prefix_08.lua",
-    "lua/xhup_flow/data/prefix_09.lua",
-    "lua/xhup_flow/data/prefix_10.lua",
-    "lua/xhup_flow/data/prefix_11.lua",
-    "lua/xhup_flow/data/prefix_12.lua",
-    "lua/xhup_flow/data/prefix_13.lua",
-    "lua/xhup_flow/data/prefix_14.lua",
-    "lua/xhup_flow/data/prefix_15.lua",
-    "lua/xhup_flow/init.lua",
-    "lua/xhup_flow/data/quick_hints.lua",
-    "lua/xhup_flow/data/native_edges.lua",
-    "lua/xhup_flow/data/joint_scores.lua",
-    "lua/xhup_flow/data/build_info.lua",
-];
+pub static LUA_RUNTIME_FILES: std::sync::LazyLock<Vec<&'static str>> =
+    std::sync::LazyLock::new(|| {
+        let mut paths = vec![
+            "lua/xhup_flow/annotation.lua",
+            "lua/xhup_flow/quick_hint.lua",
+            "lua/xhup_flow/context_ranker.lua",
+            "lua/xhup_flow/user_memory.lua",
+            "lua/xhup_flow/joint_decoder.lua",
+            "lua/xhup_flow/native_tail.lua",
+            "lua/xhup_flow/guard.lua",
+            "lua/xhup_flow/joint_policy.lua",
+            "lua/xhup_flow/mixed_words.lua",
+            "lua/xhup_flow/prefix_index.lua",
+            "lua/xhup_flow/data/mixed_prefixes.lua",
+            "lua/xhup_flow/init.lua",
+            "lua/xhup_flow/data/quick_hints.lua",
+            "lua/xhup_flow/data/native_edges.lua",
+            "lua/xhup_flow/data/joint_scores.lua",
+            "lua/xhup_flow/data/build_info.lua",
+        ];
+        paths.extend(
+            xhup_generator::MIXED_PREFIX_PAGES
+                .iter()
+                .map(|&(_, path)| path),
+        );
+        paths
+    });
 
 /// 诊断过程错误。
 #[derive(Debug)]
@@ -262,7 +255,7 @@ where
     }
 
     let mut missing_lua_files = Vec::new();
-    for file in LUA_RUNTIME_FILES {
+    for file in LUA_RUNTIME_FILES.iter() {
         if !user_data_dir.join(file).is_file() {
             missing_lua_files.push((*file).to_string());
         }
@@ -356,7 +349,7 @@ mod tests {
         for file in CORE_RIME_FILES {
             fs::write(dir.join(file), "# schema or dict").unwrap();
         }
-        for file in LUA_RUNTIME_FILES {
+        for file in LUA_RUNTIME_FILES.iter() {
             let target = dir.join(file);
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::write(target, "-- lua").unwrap();

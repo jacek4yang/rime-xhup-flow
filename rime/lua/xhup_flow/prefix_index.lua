@@ -2,17 +2,22 @@
 -- owned by the existing Rime dictionary.
 local M = {}
 function M.open(data, identity)
-  if type(data) ~= "table" or data.policy ~= "xhup-exact-sound-prefix-v2"
+  if type(data) ~= "table" or data.policy ~= "xhup-exact-sound-prefix-v3"
     or type(identity) ~= "string" or #identity ~= 64 or data.identity ~= identity
     or type(data.widths) ~= "table" or type(data.pages) ~= "table"
-    or #data.pages ~= 16 then return nil end
+    or type(data.slots) ~= "table" or #data.pages ~= 48 then return nil end
+  for key, slot in pairs(data.slots) do
+    if type(key) ~= "string" or #key ~= 2 or type(slot) ~= "number"
+      or slot % 1 ~= 0 or not data.pages[slot] then return nil end
+  end
   for _, reader in ipairs(data.pages) do if type(reader) ~= "function" then return nil end end
   local widths, pages = data.widths, {}
   return function(code)
     local size = #code
     local row = widths[size]
     if size == 6 or size == 8 then
-      local slot = ((code:byte(1) - 97) * 26 + code:byte(2) - 97) % 16 + 1
+      local slot = data.slots[code:sub(1, 2)]
+      if not slot then return false end
       local page = pages[slot]
       if not page then
         page = data.pages[slot]()
