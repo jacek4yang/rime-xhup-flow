@@ -34,7 +34,7 @@ local function fixture(lengths, exact)
       search=function() return {paths={}, truncated_edges=0} end
     },
     policy={rank=function(input, part, owner, _, alternatives)
-      alternatives(input, part, owner)
+      alternatives(input, part, owner, 0, 3)
       return function() end
     end}
   }
@@ -66,7 +66,8 @@ local _, indexed = fixture(index, exact)
 local bytes = {}
 for size = 2,policy.MAX_EDGE do bytes[#bytes+1] = string.char(size) end
 local full = table.concat(bytes)
-local _, exhaustive = fixture(setmetatable({}, {__index=function() return full end}), exact)
+local all_lengths = setmetatable({}, {__index=function() return full end})
+local _, exhaustive = fixture(all_lengths, exact)
 -- Reuse each session across appends, backspaces and edits; the immutable index
 -- must never retain per-input negative results or alter deterministic boundaries.
 for _, input in ipairs({"jbzqu", "nihcnzqu", "nihcnznihcnzqu", string.rep("nihcnzqu", 16)}) do
@@ -81,8 +82,12 @@ for _, input in ipairs({"jbzqu", "nihcnzqu", "nihcnznihcnzqu", string.rep("nihcn
       "backspace and cursor-origin changes retain boundaries")
   end
 end
-local queries, reduced = indexed(string.rep("nihcnzqu", 16), 0)
-local expected, original = exhaustive(string.rep("nihcnzqu", 16), 0)
+local _, new_index = fixture(index, exact)
+local _, new_reference = fixture(all_lengths, exact)
+local queries, reduced = new_index(string.rep("nihcnzqu", 16), 0)
+local expected, original = new_reference(string.rep("nihcnzqu", 16), 0)
+local repeated, warm = new_index(string.rep("nihcnzqu", 16), 0)
+check(repeated == queries and warm == 0, "unchanged spans use only immutable dictionary evidence")
 check(queries == expected and reduced < original, "same plans with fewer native lookups")
 check(indexed("nihcnzqu", 0):find("|ni hcnz qu", 1, true), "variable-length full path survives")
 check(indexed("jbzqu", 0):find("|jbz qu", 1, true), "three-plus-two path survives")

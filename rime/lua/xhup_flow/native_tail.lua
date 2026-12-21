@@ -186,30 +186,43 @@ function M.fini(env)
   env.joint_ready = nil
   env.lexical_cache = nil
   env.policy, env.mixed_prefix, env.fixed_first = nil, nil, nil
+  env.boundaries, env.boundary_count = nil, nil
+end
+
+-- Read-only single-row boundary evidence shares a lifetime with the
+-- dictionary. Never cache the score or native candidate of a user choice.
+local function boundary(env, code)
+  local rows = env.lexical_cache.canonical
+  if rows and rows[code] then return #rows[code] ~= 0 end
+  if not env.boundaries or env.boundary_count == 512 then
+    env.boundaries, env.boundary_count = {}, 0
+  end
+  local known = env.boundaries[code]
+  if known ~= nil then return known end
+  env.lookup_count = env.lookup_count + 1
+  env.memory:dict_lookup(code, false, 1)
+  local present = false
+  for _ in env.memory:iter_dict() do present = true; break end
+  env.boundaries[code] = present
+  env.boundary_count = env.boundary_count + 1
+  return present
 end
 
 local function plans(input, env)
   local n = #input
   local best, previous = { [0] = 0 }, {}
-  env.lookup_count = 0
   for start = 0, n - 2 do
     if best[start] then
       local limit = math.min(M.MAX_EDGE, n - start)
-      local lengths = env.edge_lengths and env.edge_lengths[input:sub(start + 1, start + 2)]
-      local count = env.edge_lengths and (lengths and #lengths or 0) or (limit - 1)
-      for index = 1, count do
-        local length = lengths and lengths:byte(index) or (index + 1)
+      local lengths = env.edge_lengths[input:sub(start + 1, start + 2)] or ""
+      for index = 1, #lengths do
+        local length = lengths:byte(index)
         if length > limit then break end
-        -- Return type differs across librime-lua versions. Always inspect the
-        -- iterator; consume at most one entry, never a corpus-wide enumeration.
-        env.lookup_count = env.lookup_count + 1
-        env.memory:dict_lookup(input:sub(start + 1, start + length), false, 1)
-        for _entry in env.memory:iter_dict() do
+        if boundary(env, input:sub(start + 1, start + length)) then
           local finish, cost = start + length, best[start] + 1
           if not best[finish] or cost < best[finish] then
             best[finish], previous[finish] = cost, start
           end
-          break
         end
       end
     end
@@ -230,9 +243,10 @@ local function query_for(input, finish, previous)
   return table.concat(ordered, " ")
 end
 
-local function alternatives(input, segment, env)
-  local result, previous, n = {}, plans(input, env), #input
-  for tail = 0, 3 do
+local function alternatives(input, segment, env, from, through, previous)
+  local result, n = {}, #input
+  previous = previous or plans(input, env)
+  for tail = from, through do
     local finish = n - tail
     -- Never replace standalone 2/3/4-key codes with a structural full-path plan.
     local query = finish >= 2 and (tail > 0 or n > 4)
@@ -263,7 +277,7 @@ local function alternatives(input, segment, env)
       end
     end
   end
-  return result
+  return result, previous
 end
 
 local function probe_legacy_tables(env, aliases, joint)

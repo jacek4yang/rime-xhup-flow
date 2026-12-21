@@ -216,6 +216,7 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     end
     row.canonical = true
   end
+  local boundaries
   if #input > 1 then
     env.query_count = env.query_count + 1
     local translation = env.native:query(input, segment)
@@ -226,24 +227,46 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
         if candidate._end < finish then break end
       end
     end
-    if #input >= 3 then
-      for _, candidate in ipairs(alternatives(input, segment, env)) do offer_native(candidate) end
+    if #input > 4 then
+      local full
+      full, boundaries = alternatives(input, segment, env, 0, 0)
+      for _, candidate in ipairs(full) do offer_native(candidate) end
     end
   end
-  for _, node in ipairs(pending) do offer_node(node) end
-  local ranked = {}
-  for _, row in ipairs(rows) do
-    if not row.removed then ranked[#ranked + 1] = row end
-  end
-  protect_collision(input, ranked, env.fixed_first)
-  personalize(env, ranked)
-  for _, row in ipairs(ranked) do row.score = score(row, input:sub(1, row.finish - start), direct_words[row.finish]) end
-  table.sort(ranked, before)
-  session_evidence(input, ranked, env)
 
-  local index = 0
+  -- A shorter span can never change a complete decision. Preserve the
+  -- frontier, but wait until the consumer reaches it to look up choices,
+  -- build native objects or run additional boundary queries.
+  local function batch(complete, first)
+    local ranked = {}
+    if not complete then
+      if #input >= 3 then
+        local rest = alternatives(input, segment, env, 1, 3, boundaries)
+        for _, candidate in ipairs(rest) do offer_native(candidate) end
+      end
+      for _, node in ipairs(pending) do offer_node(node) end
+    end
+    for _, row in ipairs(rows) do
+      if not row.removed and (row.finish == finish) == complete then
+        ranked[#ranked + 1] = row
+      end
+    end
+    if complete then protect_collision(input, ranked, env.fixed_first) end
+    personalize(env, ranked)
+    for _, row in ipairs(ranked) do
+      row.score = score(row, input:sub(1, row.finish - start), direct_words[row.finish])
+    end
+    table.sort(ranked, before)
+    if first then session_evidence(input, ranked, env) end
+    return ranked
+  end
+
+  local ranked, index, complete = batch(true, true), 0, true
   return function()
     index = index + 1
+    if not ranked[index] and complete then
+      ranked, index, complete = batch(false, index == 1), 1, false
+    end
     local row = ranked[index]
     if not row then return end
     local candidate = row.native
