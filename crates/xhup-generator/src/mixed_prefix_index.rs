@@ -6,7 +6,42 @@ use std::fmt::Write;
 
 use crate::lua_build::{LuaBuildError, sha256};
 
-pub(crate) fn generate(flow: &str) -> Result<(String, String), LuaBuildError> {
+pub(crate) struct Index {
+    pub root: String,
+    pub pages: Vec<(&'static str, &'static str, String)>,
+}
+
+macro_rules! page {
+    ($suffix:literal) => {
+        (
+            concat!("xhup_flow.data.prefix_", $suffix),
+            concat!("lua/xhup_flow/data/prefix_", $suffix, ".lua"),
+        )
+    };
+}
+
+pub(crate) const PAGES: [(&str, &str); 16] = [
+    page!("00"),
+    page!("01"),
+    page!("02"),
+    page!("03"),
+    page!("04"),
+    page!("05"),
+    page!("06"),
+    page!("07"),
+    page!("08"),
+    page!("09"),
+    page!("10"),
+    page!("11"),
+    page!("12"),
+    page!("13"),
+    page!("14"),
+    page!("15"),
+];
+
+type Buckets<'a> = BTreeMap<(usize, &'a str), BTreeSet<&'a str>>;
+
+pub(crate) fn generate(flow: &str) -> Result<(Index, String), LuaBuildError> {
     let error = |message| LuaBuildError::new("mixed_prefix_index", message);
     let body = flow
         .split_once("\n...\n")
@@ -31,8 +66,48 @@ pub(crate) fn generate(flow: &str) -> Result<(String, String), LuaBuildError> {
                 .insert(&code[2..length]);
         }
     }
+    // Three- and four-character buckets account for over 97% of the
+    // index. Partition them by the first sound, independent of evaluation
+    // data. All other buckets fit in the small always-validated root.
+    let mut pages: [Buckets; PAGES.len()] = std::array::from_fn(|_| Buckets::new());
+    let mut base = Buckets::new();
+    for ((size, key), suffixes) in buckets {
+        if size == 6 || size == 8 {
+            let slot = ((key.as_bytes()[0] - b'a') as usize * 26
+                + (key.as_bytes()[1] - b'a') as usize)
+                % PAGES.len();
+            pages[slot].insert((size, key), suffixes);
+        } else {
+            base.insert((size, key), suffixes);
+        }
+    }
     let mut out =
-        String::from("local index = { policy = 'xhup-exact-sound-prefix-v1', widths = {\n");
+        String::from("local index = { policy = 'xhup-exact-sound-prefix-v2', widths = {\n");
+    write_buckets(&mut out, base);
+    out.push_str("}, pages = {\n");
+    let mut parts = Vec::new();
+    for ((module, filename), buckets) in PAGES.into_iter().zip(pages) {
+        let mut src = String::from("local page = { widths = {\n");
+        write_buckets(&mut src, buckets);
+        src.push_str("} }\n");
+        let id = sha256(src.as_bytes());
+        writeln!(src, "page.identity = '{id}'\nreturn page").unwrap();
+        writeln!(out, "  function() local page = require(\"{module}\") assert(page.identity == '{id}') return page.widths end,").unwrap();
+        parts.push((module, filename, src));
+    }
+    out.push_str("} }\n");
+    let identity = sha256(out.as_bytes());
+    writeln!(out, "index.identity = '{identity}'\nreturn index").unwrap();
+    Ok((
+        Index {
+            root: out,
+            pages: parts,
+        },
+        identity,
+    ))
+}
+
+fn write_buckets(out: &mut String, buckets: Buckets<'_>) {
     let mut width = 0;
     for ((n, key), suffixes) in buckets {
         if n != width {
@@ -51,10 +126,6 @@ pub(crate) fn generate(flow: &str) -> Result<(String, String), LuaBuildError> {
     if width != 0 {
         out.push_str("  },\n");
     }
-    out.push_str("} }\n");
-    let identity = sha256(out.as_bytes());
-    writeln!(out, "index.identity = '{identity}'\nreturn index").unwrap();
-    Ok((out, identity))
 }
 
 #[cfg(test)]
@@ -66,11 +137,11 @@ mod tests {
         let (out, id) =
             generate("---\n...\n乙丙\taabb\t3\n甲乙丙\taabbcc\t3\n甲乙\taaaa\t4\n单\tdj\t1\n")
                 .unwrap();
-        assert!(out.contains("  [2] = {\n    ['aa'] = '',"));
-        assert!(out.contains("  [4] = {\n    ['aa'] = 'aabb',"));
-        assert!(out.contains("  [6] = {\n    ['aa'] = 'bbcc',"));
-        assert!(!out.contains("dj"));
-        assert!(out.contains(&id));
+        assert!(out.root.contains("  [2] = {\n    ['aa'] = '',"));
+        assert!(out.root.contains("  [4] = {\n    ['aa'] = 'aabb',"));
+        assert!(out.pages[0].2.contains("  [6] = {\n    ['aa'] = 'bbcc',"));
+        assert!(!out.root.contains("['dj']"));
+        assert!(out.root.contains(&id));
         assert!(generate("---\n...\n甲乙\taaa\t3\n").is_err());
     }
 }

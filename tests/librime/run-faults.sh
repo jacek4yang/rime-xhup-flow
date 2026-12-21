@@ -10,7 +10,7 @@ test "$(grep -c '^PASS ' "$source_dir/probe.log")" = 9
 read -r -a flags <<<"$(pkg-config --cflags --libs rime)"
 cc -std=c11 -Wall -Wextra -Werror -O2 "$here/runtime_joint.c" "${flags[@]}" -ldl -o "$out/fault"
 run=(env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$out" TMPDIR="$out")
-for failure in query stale-decision initialization projection model; do
+for failure in query stale-decision initialization projection model prefixes page; do
   user="$out/$failure"
   mkdir "$user"
   # Keep the original learning settings, never the good run's choices.
@@ -26,6 +26,8 @@ for failure in query stale-decision initialization projection model; do
       sed -i '/^function M.func(input, segment, env)/a\  if #input > 1 then return end' "$lua/native_tail.lua" ;;
     initialization) printf 'return {}\n' >"$lua/joint_decoder.lua" ;;
     projection) mv "$user/build/xhup_flow_alias_projection.reverse.bin" "$out/projection.bin" ;;
+    page) for part in "$lua"/data/prefix_*.lua; do printf 'return {}\n' >"$part"; done ;;
+    prefixes) printf 'return {}\n' >"$lua/data/mixed_prefixes.lua" ;;
     model) printf 'return {}\n' >"$lua/data/joint_scores.lua" ;;
   esac
   rc=0
@@ -35,6 +37,8 @@ for failure in query stale-decision initialization projection model; do
   if [[ "$failure" == stale-decision ]]; then
     grep -q '^PASS q ' "$user/negative.log"
     grep -q '^FAIL no fresh joint result at key 2' "$user/negative.log"
+  elif [[ "$failure" == page ]]; then
+    "${run[@]}" "$out/fault" "$user" "$shared" --damaged-page > "$user/repair.log" 2>&1
   else
     "${run[@]}" "$out/fault" "$user" "$shared" --damaged-runtime > "$user/repair.log" 2>&1
   fi

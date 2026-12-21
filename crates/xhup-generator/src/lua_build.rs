@@ -297,7 +297,7 @@ pub(crate) fn compile_runtime(
     schemas: &[&str],
     native_edges: &str,
     joint_scores: &str,
-    mixed_prefixes: &str,
+    mixed_prefixes: &crate::mixed_prefix_index::Index,
 ) -> Result<Vec<RuntimeLuaModule>, LuaBuildError> {
     let mut modules = BTreeMap::new();
     let mut insert = |module, filename, source_path, source: &str| {
@@ -344,8 +344,16 @@ pub(crate) fn compile_runtime(
         "xhup_flow.data.mixed_prefixes",
         "lua/xhup_flow/data/mixed_prefixes.lua",
         "crates/xhup-generator/src/mixed_prefix_index.rs",
-        mixed_prefixes,
+        &mixed_prefixes.root,
     )?;
+    for (module, filename, src) in &mixed_prefixes.pages {
+        insert(
+            module,
+            filename,
+            "crates/xhup-generator/src/mixed_prefix_index.rs",
+            src,
+        )?;
+    }
     insert(
         "xhup_flow.data.build_info",
         "lua/xhup_flow/data/build_info.lua",

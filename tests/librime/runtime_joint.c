@@ -110,9 +110,9 @@ static void lexical_evidence_case(void) {
   r->destroy_session(s);
 }
 
-static void damaged_runtime_case(void) {
+static void damaged_runtime_case(const char *raw) {
   RimeSessionId s = start();
-  for (const char *p = "ni"; *p; ++p) r->process_key(s, *p, 0);
+  for (const char *p = raw; *p; ++p) r->process_key(s, *p, 0);
   State state = snapshot(s, NULL, NULL);
   char status[160] = "", repair[160] = "", decision[2200] = "";
   r->get_property(s, "xhup_flow_joint_decoder_status", status, sizeof(status));
@@ -120,13 +120,14 @@ static void damaged_runtime_case(void) {
   r->get_property(s, "xhup_flow_decision", decision, sizeof(decision));
   check(!strcmp(status, "fault") && strstr(repair, "redeploy") && !decision[0],
         "fault clears the decision and gives actionable repair guidance");
-  check(!state.count && !strcmp(state.input, "ni"), "no independent output on fault");
+  check(!state.count && !strcmp(state.input, raw), "no independent output on fault");
   r->process_key(s, ' ', 0);
   RIME_STRUCT(RimeCommit, commit);
-  check(!r->get_commit(s, &commit) && r->get_input(s) && !strcmp(r->get_input(s), "ni"),
+  check(!r->get_commit(s, &commit) && r->get_input(s) && !strcmp(r->get_input(s), raw),
         "Space cannot discard or commit the failed query");
   r->process_key(s, 0xff08, 0);
-  check(r->get_input(s) && !strcmp(r->get_input(s), "n"), "BackSpace works during repair");
+  check(r->get_input(s) && strlen(r->get_input(s)) + 1 == strlen(raw) &&
+        !strncmp(r->get_input(s), raw, strlen(raw) - 1), "BackSpace works during repair");
   r->destroy_session(s);
 }
 
@@ -136,7 +137,7 @@ int main(int argc, char **argv) {
       && strcmp(argv[3], "--quota") && strcmp(argv[3], "--seed")
       && strcmp(argv[3], "--recall") && strcmp(argv[3], "--recall-joint")
       && strcmp(argv[3], "--learn-compound")
-      && strcmp(argv[3], "--damaged-runtime")) return 2;
+      && strcmp(argv[3], "--damaged-runtime") && strcmp(argv[3], "--damaged-page")) return 2;
   r = rime_get_api();
   RIME_STRUCT(RimeTraits, traits);
   traits.user_data_dir = argv[1]; traits.shared_data_dir = argv[2];
@@ -148,7 +149,8 @@ int main(int argc, char **argv) {
       compound_learning_case();
     else if (!strcmp(argv[3], "--learn") || !strcmp(argv[3], "--learned") || !strcmp(argv[3], "--quota"))
       learning_case(argv[3]);
-    else if (!strcmp(argv[3], "--damaged-runtime")) damaged_runtime_case();
+    else if (!strcmp(argv[3], "--damaged-runtime")) damaged_runtime_case("ni");
+    else if (!strcmp(argv[3], "--damaged-page")) damaged_runtime_case("nihcnzqu");
     else encoded_learning_case(argv[3]);
     r->finalize();
     fprintf(stderr, "RESULT JOINT LEARNING checks=%d failures=%d\n", checks, failures);

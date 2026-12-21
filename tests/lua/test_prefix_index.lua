@@ -1,8 +1,13 @@
 dofile("tests/lua/runtime_path.lua")
 local index = require("xhup_flow.prefix_index")
 local hash = string.rep("a", 64)
-local sample = {policy="xhup-exact-sound-prefix-v1", identity=hash,
-  widths={[2]={aa=""}, [4]={aa="aabbzz"}, [6]={aa="bbccbbdd"}}}
+local sample = {policy="xhup-exact-sound-prefix-v2", identity=hash,
+  widths={[2]={aa=""}, [4]={aa="aabbzz"}}, pages={}}
+local loads = 0
+for i=1,16 do sample.pages[i]=function()
+  loads=loads+1
+  return i==1 and {[6]={aa="bbccbbdd"}} or {}
+end end
 local contains = assert(index.open(sample,hash))
 for _, code in ipairs({"aa","aaaa","aabb","aazz","aabbcc","aabbdd"}) do
   assert(contains(code), "missed exact prefix " .. code)
@@ -10,9 +15,14 @@ end
 for _, code in ipairs({"a","bb","aab","aacc","aabbcd","bbbb","aaaaaa"}) do
   assert(not contains(code), "accepted an absent prefix " .. code)
 end
-assert(index.open(sample,string.rep("b",64))==nil, "stale index must fall back")
-assert(index.open(nil,hash)==nil, "missing index must fall back")
+assert(index.open(sample,string.rep("b",64))==nil, "stale index must fail")
+assert(index.open(nil,hash)==nil, "missing index must fail")
 local root = assert(arg[1])
+package.path = root .. "/lua/?.lua;" .. package.path
+assert(loads == 1, "reuse the same immutable page")
+sample.pages[1] = function() return nil end
+local damaged = assert(index.open(sample,hash))
+assert(not pcall(damaged,"aabbcc"), "a damaged page stops decoding")
 local generated = assert(loadfile(root.."/lua/xhup_flow/data/mixed_prefixes.lua"))()
 local has = assert(index.open(generated,generated.identity))
 local count = 0

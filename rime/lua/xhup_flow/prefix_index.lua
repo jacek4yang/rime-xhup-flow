@@ -2,13 +2,25 @@
 -- owned by the existing Rime dictionary.
 local M = {}
 function M.open(data, identity)
-  if type(data) ~= "table" or data.policy ~= "xhup-exact-sound-prefix-v1"
+  if type(data) ~= "table" or data.policy ~= "xhup-exact-sound-prefix-v2"
     or type(identity) ~= "string" or #identity ~= 64 or data.identity ~= identity
-    or type(data.widths) ~= "table" then return nil end
-  local widths = data.widths
+    or type(data.widths) ~= "table" or type(data.pages) ~= "table"
+    or #data.pages ~= 16 then return nil end
+  for _, reader in ipairs(data.pages) do if type(reader) ~= "function" then return nil end end
+  local widths, pages = data.widths, {}
   return function(code)
     local size = #code
     local row = widths[size]
+    if size == 6 or size == 8 then
+      local slot = ((code:byte(1) - 97) * 26 + code:byte(2) - 97) % 16 + 1
+      local page = pages[slot]
+      if not page then
+        page = data.pages[slot]()
+        assert(type(page) == "table", "invalid prefix index page")
+        pages[slot] = page
+      end
+      row = page[size]
+    end
     local packed = row and row[code:sub(1, 2)]
     if not packed then return false end
     local stride = size - 2
