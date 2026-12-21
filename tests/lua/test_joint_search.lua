@@ -485,4 +485,75 @@ check(search.attested_two_character("nihc", "你好", empty, native), "two attes
 check(not search.attested_two_character("nihc", "好你", empty, native), "reversed glyphs rejected")
 check(not search.attested_two_character("nix", "你好", empty, native), "incomplete phonetic tail rejected")
 
+-- Compare retained beams, complete backpointers and traversal ties against
+-- a new search after edits. Generate fresh edges so identity is insufficient.
+do
+  local frontier, reused = {}, 0
+  local row = function(previous)
+    if previous and previous.text == "甲" then return { ["乙"] = 15 } end
+    return false
+  end
+  local function generate(raw, change)
+    local visits = {}
+    return function(start)
+      visits[#visits+1] = start
+      local edges = {}
+      for n=1, math.min(4, #raw-start) do
+        local keys = raw:sub(start+1, start+n)
+        for j=1, n do
+          local glyph = ({"甲","乙","丙","丁"})[j]
+          edges[#edges+1] = {
+            keys=keys, text=glyph, lexical=-n*2 + (j % 2), word=n>1,
+            codes={n,j}, source="fixture", native_key=keys..j,
+            shape_evidence=n-1, glyph_exact4=n==4,
+            final_shape=n==4 and start+n==#raw or nil,
+            compatibility=change==start and -50 or 0,
+          }
+        end
+      end
+      return edges
+    end, visits
+  end
+  local function same_path(a, b)
+    while a and b do
+      for _, name in ipairs({"score","lexical","context","finish","count","serial","shaped",
+                             "compatibility","word","fully_shaped","surface"}) do
+        if a[name] ~= b[name] then return false end
+      end
+      if a.edge and (not b.edge or a.edge.native_key~=b.edge.native_key
+          or a.edge.text~=b.edge.text or a.edge.keys~=b.edge.keys
+          or table.concat(a.edge.codes,",")~=table.concat(b.edge.codes,",")) then
+        return false
+      end
+      a,b=a.previous,b.previous
+    end
+    return not a and not b
+  end
+  local function compare(raw, change)
+    local left, visits = generate(raw, change)
+    local right, fresh_visits = generate(raw, change)
+    local cached = search.search(raw, left, nil, true, row, frontier)
+    local fresh = search.search(raw, right, nil, true, row)
+    check(table.concat(visits,",")==table.concat(fresh_visits,","), "provider order and budgets")
+    check(#cached.paths==#fresh.paths and cached.truncated_edges==fresh.truncated_edges,
+          "pending paths and limits match a cold search")
+    for i=1,#cached.paths do
+      check(same_path(cached.paths[i],fresh.paths[i]), "all path ancestry, ties and scores survive an edit")
+    end
+    reused = reused + cached.reused
+  end
+  local raw = ""
+  for i=1,35 do raw = raw..("abcd"):sub(i%4+1,i%4+1); compare(raw) end
+  local seed = 7
+  for i=1,80 do
+    seed = (seed * 16807) % 2147483647
+    local index = (seed % #raw)+1
+    local replacement = ({"", "a", "x", "pq"})[i%4+1]
+    raw = raw:sub(1,index-1) .. replacement .. raw:sub(index+1)
+    compare(raw, i%3==0 and (index%7) or nil)
+  end
+  while #raw>1 do raw=raw:sub(1,-2); compare(raw) end
+  check(reused>200, "prefix reuse exercised")
+end
+
 print(string.format("PASS joint key/text search: %d assertions (pure Lua, not librime)", checks))

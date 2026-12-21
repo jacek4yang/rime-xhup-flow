@@ -69,12 +69,52 @@ local function finite(value)
     and value ~= INFINITY and value ~= -INFINITY
 end
 
+-- Reuse a settled beam only if every incoming transition is unchanged.
+-- Re-query the lexical provider in its original order. Look-ahead, shape
+-- affinity and the global probe quota can all change a prefix edge.
+local function identical(left, right)
+  if left == right then return true end
+  if not left or #left ~= #right then return false end
+  for i=1, math.min(#left, M.max_edges) do
+    local a, b = left[i], right[i]
+    if a ~= b then
+      if a.keys ~= b.keys or a.text ~= b.text or a.source ~= b.source
+          or a.lexical ~= b.lexical or a.compatibility ~= b.compatibility
+          or a.native_key ~= b.native_key or a.word ~= b.word
+          or a.final_shape ~= b.final_shape or a.glyph_exact4 ~= b.glyph_exact4
+          or a.shape_evidence ~= b.shape_evidence then return false end
+      if a.codes ~= b.codes then
+        if not a.codes or not b.codes or #a.codes ~= #b.codes then return false end
+        for j=1,#a.codes do if a.codes[j] ~= b.codes[j] then return false end end
+      end
+    end
+  end
+  return true
+end
+
+local function settled_prefix(raw, edges_at, transition, row, old, beams, queried)
+  if old.row ~= row or old.transition ~= transition or not old.raw then return 0 end
+  -- Terminal and interior deduplication have different rules. Neither
+  -- the old nor the new terminal can ever be reused.
+  local common, limit = 0, math.min(#raw, #old.raw) - 1
+  while common < limit and raw:byte(common+1) == old.raw:byte(common+1) do
+    if old.beams[common] then
+      local edges = edges_at(common)
+      queried[common] = edges
+      if not identical(old.queried[common], edges) then break end
+    end
+    common = common + 1
+  end
+  for i=1,common do beams[i] = old.beams[i] end
+  return common
+end
+
 -- edges_at(start) returns bounded lexical alternatives, in deterministic order.
 -- Each edge owns keys/text/source/codes/lexical; transition(previous, edge)
 -- supplies a contextual score. Callbacks are deterministic and must not mutate
 -- retained edges.
 -- start/finish are zero-based raw-key offsets, never virtual query offsets.
-function M.search(raw, edges_at, transition, strict, transition_row)
+function M.search(raw, edges_at, transition, strict, transition_row, frontier)
   local n = #raw
   if n == 0 or n > M.max_input or raw:find("[^a-z]") then
     return { paths = {}, reason = "unsupported_input", truncated_edges = 0 }
@@ -84,15 +124,16 @@ function M.search(raw, edges_at, transition, strict, transition_row)
   local beams = { [0] = { root } }
   local serial, truncated = 0, 0
   local width = strict and M.beam_width * 2 or M.beam_width
+  if not (strict and transition_row) then frontier = nil end
+  local queried = frontier and {}
+  local stable = frontier and settled_prefix(raw, edges_at, transition, transition_row,
+    frontier, beams, queried) or 0
   for start = 0, n - 1 do
     local beam = beams[start]
     if beam then
-      local edges = edges_at(start)
+      local edges = (queried and queried[start]) or edges_at(start)
+      if queried then queried[start] = edges end
       local rows
-      if transition_row and #edges > 0 then
-        rows = {}
-        for j=1,#beam do rows[j] = transition_row(beam[j].edge) end
-      end
       truncated = truncated + math.max(0, #edges - M.max_edges)
       local last_keys, finish, valid_keys
       for i = 1, math.min(#edges, M.max_edges) do
@@ -105,7 +146,15 @@ function M.search(raw, edges_at, transition, strict, transition_row)
           last_keys = edge.keys
         end
         local compatibility = (edge.compatibility or 0) + (strict and edge.final_shape and 12288 or 0)
-        if valid_keys and finite(edge.lexical) and finite(compatibility) then
+        if valid_keys and finish <= stable and finite(edge.lexical) and finite(compatibility) then
+          -- Generated transition rows contain only finite integer rewards.
+          -- Preserve traversal order even for predecessors pruned by score.
+          serial = serial + #beam
+        elseif valid_keys and finite(edge.lexical) and finite(compatibility) then
+          if transition_row and not rows then
+            rows = {}
+            for j=1,#beam do rows[j] = transition_row(beam[j].edge) end
+          end
           local target = beams[finish]
           if not target then target = {}; beams[finish] = target end
           local target_count = #target
@@ -214,7 +263,11 @@ function M.search(raw, edges_at, transition, strict, transition_row)
       for rank = 1, #beam do paths[#paths + 1] = beam[rank] end
     end
   end
-  return { paths = paths, truncated_edges = truncated }
+  if frontier then
+    frontier.raw, frontier.beams, frontier.queried = raw, beams, queried
+    frontier.transition, frontier.row = transition, transition_row
+  end
+  return { paths = paths, truncated_edges = truncated, reused = stable }
 end
 
 -- Native emission retains segmentation/source metadata in node backpointers.
@@ -260,7 +313,7 @@ function M.readonly_cache(memory, aliases, reverse)
   assert(memory.user_dict == nil and aliases.user_dict == nil, "cache must be read-only")
   return { memory = memory, aliases = aliases, reverse = reverse,
     canonical = {}, static = {}, projection = {},
-    glyph_groups = {}, mixed_plans = {},
+    glyph_groups = {}, mixed_plans = {}, frontier = {},
     queue = {}, head = 1, count = 0, rows = 0, bytes = 0 }
 end
 

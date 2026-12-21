@@ -386,7 +386,7 @@ local function search(input, segment, env)
     provider, stats = joint.lexicon(input, env.memory, env.aliases, env.reverse,
       env.edge_lengths, env.lexical_score, env.lexical_cache, env.primary_full_code_split_penalty,
       true, env.mixed_prefix, false, true)
-    result = joint.search(input, provider, env.transition_score, true, env.transition_row)
+    result = joint.search(input, provider, env.transition_score, true, env.transition_row, env.lexical_cache.frontier)
     assert(not result.reason)
     -- Only immutable lexical information survives an edit or a selection.
     env.lexical_cache.snapshot = {raw=input, result=result, stats=stats}
