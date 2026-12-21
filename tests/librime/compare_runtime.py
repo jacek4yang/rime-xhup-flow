@@ -68,7 +68,7 @@ def main():
     differences = []
     for pair in range(args.trials):
         order = ("baseline", "candidate") if pair % 2 == 0 else ("candidate", "baseline")
-        pair_rows = {}
+        pair_rows, pair_menus = {}, {}
         for label in order:
             directory = output / f"pair-{pair}-{label}"
             command = [sys.executable, str(root / "measure_runtime.py"),
@@ -84,6 +84,8 @@ def main():
             subprocess.run(command, check=True)
             events = [json.loads(line) for line in (directory / "trial-0.jsonl").read_text().splitlines()]
             pair_rows[label] = [event for event in events if "key" in event]
+            pair_menus[label] = [(e["case"], e["items"]) for e in events
+                                 if e.get("event") == "complete_menu"]
             all_rows[label].extend(pair_rows[label])
             process_summaries[label].append(json.loads((directory / "summary.json").read_text())[0])
         before, after = pair_rows["baseline"], pair_rows["candidate"]
@@ -93,6 +95,10 @@ def main():
             changed = [key for key in SEMANTIC_FIELDS if old[key] != new[key]]
             if changed:
                 differences.append({"pair": pair, "row": position, "fields": changed})
+        for position, (old, new) in enumerate(zip(pair_menus["baseline"],
+                                                  pair_menus["candidate"], strict=True)):
+            if old != new:
+                differences.append({"pair": pair, "menu": position, "fields": ["case", "items"]})
     metrics = {}
     names = sorted({row["case"] for row in all_rows["baseline"]})
     for label, rows in all_rows.items():

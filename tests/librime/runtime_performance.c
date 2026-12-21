@@ -27,8 +27,23 @@ static void measure_complete_menu(RimeSessionId s, const char *name) {
   long long elapsed = now() - before;
   printf("{\"case\":"); json(name);
   printf(",\"event\":\"complete_menu\",\"enumeration_ns\":%lld,\"candidates\":%d,"
-      "\"exhausted\":%s,\"limit\":%d}\n",
+      "\"exhausted\":%s,\"limit\":%d,\"items\":[",
       elapsed, count, exhausted ? "true" : "false", limit);
+  /* Record the actual order and comments after the timed enumeration. */
+  int recorded = 0;
+  if (r->candidate_list_begin(s, &it)) {
+    while (recorded < limit && r->candidate_list_next(&it)) {
+      if (recorded++) putchar(',');
+      putchar('[');
+      json(it.candidate.text ? it.candidate.text : "");
+      putchar(',');
+      json(it.candidate.comment ? it.candidate.comment : "");
+      putchar(']');
+    }
+    r->candidate_list_end(&it);
+  }
+  puts("]}");
+  if (recorded != count) exit(2);
 }
 
 /* Outside the timed key path: an enabled-but-failed decoder is not a benchmark. */

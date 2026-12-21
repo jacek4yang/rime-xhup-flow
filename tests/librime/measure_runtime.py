@@ -39,6 +39,8 @@ def main():
     parser.add_argument("--learning", choices=("on", "off"), default="off")
     parser.add_argument("--quick-hint", choices=("on", "off"), default="on")
     parser.add_argument("--profile", action="store_true")
+    parser.add_argument("--distribution", action="store_true",
+                        help="use the deployed defaults and system module loader, without patches")
     parser.add_argument("--complete-menu", action="store_true", help="separate final-state full enumeration, capped at 100000 candidates")
     parser.add_argument("--sustained", action="store_true", help="retain one native session across all cases/rounds")
     parser.add_argument("--trials", type=int, default=5)
@@ -50,6 +52,9 @@ def main():
     deployed, plugin, output = args.deployed.resolve(), args.plugin.resolve(), args.output.resolve()
     if not (deployed / "build/xhup_flow.schema.yaml").is_file() or not plugin.is_file():
         parser.error("missing deployed test schema or plugin")
+    if args.distribution and (args.profile or args.quick_hint != "on" or args.learning != "on"
+                              or (deployed / "xhup_flow.custom.yaml").exists()):
+        parser.error("distribution measurements require stock Lua, default hints and learning")
     source_files = [root / name for name in ("runtime_performance.c", "runtime_replay.c", "runtime_module.h", "profile_runtime.h", "joint_decision.h", "measure_runtime.py")]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     for path in source_files:
@@ -60,6 +65,7 @@ def main():
     provenance = {
         "scope": "native-api-complete-menu" if args.complete_menu else "native-api-visible-page",
         "instrumented": args.profile,
+        "unpatched_distribution": args.distribution,
         "gui_acceptance": False,
         "session_lifetime": "process" if args.sustained else "case",
         "rss_source": "Linux /proc/self/status VmHWM; /proc/self/statm round snapshots",
@@ -86,7 +92,9 @@ def main():
     flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "rime"], text=True).split()
     executable = output / "runtime_performance"
     subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", str(root / "runtime_performance.c"), *flags, "-ldl", "-o", str(executable)], check=True)
-    env = dict(os.environ, LD_PRELOAD=str(plugin), XHUP_LUA_LIBRARY=str(plugin))
+    env = {"HOME": str(output), "TMPDIR": str(output), "LANG": "C.UTF-8", "PATH": "/usr/bin:/bin"}
+    if not args.distribution:
+        env.update(LD_PRELOAD=str(plugin), XHUP_LUA_LIBRARY=str(plugin))
     env["XHUP_MEASURE_QUICK_HINT"] = args.quick_hint
     if args.profile:
         env["XHUP_REQUIRE_PROFILE"] = "1"
@@ -104,14 +112,15 @@ def main():
     for trial in range(args.trials):
         directory = output / f"trial-{trial}"
         shutil.copytree(deployed, directory, ignore=shutil.ignore_patterns("*.userdb*", "user.yaml", "sync"))
-        enabled = "true" if args.learning == "on" else "false"
-        (directory / "xhup_flow.custom.yaml").write_text(f"patch:\n  flow/enable_user_dict: {enabled}\n")
-        # Exhaustive audits deliberately deploy 500-entry menus. They must not
-        # silently turn one side of a daily-use comparison into a deep scan.
-        (directory / "default.custom.yaml").write_text(
-            f"patch:\n  schema_list:\n    - schema: {args.schema}\n  menu/page_size: 5\n")
-        with (output / f"deploy-{trial}.log").open("w") as log:
-            subprocess.run(["rime_deployer", "--compile", str(directory / f"{args.schema}.schema.yaml"), str(directory), str(args.shared)], env=env, stdout=log, stderr=log, check=True)
+        if not args.distribution:
+            enabled = "true" if args.learning == "on" else "false"
+            (directory / "xhup_flow.custom.yaml").write_text(f"patch:\n  flow/enable_user_dict: {enabled}\n")
+            # Exhaustive audits deliberately deploy 500-entry menus. They must not
+            # silently turn one side of a daily-use comparison into a deep scan.
+            (directory / "default.custom.yaml").write_text(
+                f"patch:\n  schema_list:\n    - schema: {args.schema}\n  menu/page_size: 5\n")
+            with (output / f"deploy-{trial}.log").open("w") as log:
+                subprocess.run(["rime_deployer", "--compile", str(directory / f"{args.schema}.schema.yaml"), str(directory), str(args.shared)], env=env, stdout=log, stderr=log, check=True)
         started = time.monotonic_ns()
         with (output / f"trial-{trial}.jsonl").open("w") as out, (output / f"trial-{trial}.stderr").open("w") as err:
             subprocess.run([str(executable), str(directory), str(args.shared), args.schema, str(args.repetitions)], env=env, stdout=out, stderr=err, check=True)
@@ -127,6 +136,8 @@ def main():
                     raise ValueError("complete-menu event is not bound to its final key")
                 if not event["exhausted"]:
                     raise ValueError("complete-menu cap reached; preserved trace is not a complete measurement")
+                if len(event["items"]) != event["candidates"]:
+                    raise ValueError("incomplete menu transcript")
                 event["key_to_complete_menu_work_ns"] = last_key["key_to_menu_ns"] + event["enumeration_ns"]
                 menus.append(event)
             else:
@@ -138,6 +149,10 @@ def main():
         if any(type(row.get("page_size")) is not int or row["page_size"] not in (0, 5) for row in rows):
             raise ValueError("runtime did not use the fixed five-candidate menu; trace retained")
         stderr = (output / f"trial-{trial}.stderr").read_text().splitlines()
+        modules = {Path(line.split(" ", 1)[-1]).resolve() for line in stderr
+                   if line.startswith("XHUP_LUA_LIBRARY ")}
+        if modules != {plugin} or sha256(plugin) != provenance["plugin_sha256"]:
+            raise ValueError("unexpected or unverified Lua implementation")
         sessions = [int(line.split()[-1]) for line in stderr if line.startswith("XHUP_SESSION_START_NS ")]
         rss = [int(line.split()[-1]) for line in stderr if line.startswith("XHUP_PEAK_RSS_KIB ")]
         expected_sessions = 1 if args.sustained else args.repetitions * 9
