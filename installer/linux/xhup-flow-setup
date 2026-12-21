@@ -24,11 +24,12 @@ def label(english, chinese):
 TITLE = label("XHUP Flow Input Method", "XHUP Flow 输入法")
 SIGN_IN = label("Sign out and back in to finish selecting Fcitx5. Setup will reopen automatically.",
                 "请注销并重新登录以启用 Fcitx5。向导将自动完成设置。")
-FIRST = label("Type jqunihc and press Space to enter 就是你好. "
-              "In another app, switch to Rime with your Fcitx5 hotkey (usually Ctrl+Space). "
-              "If needed, press F4 in Rime and select XHUP Flow 小鹤音形.",
-              "输入 jqunihc 后按空格，应上屏“就是你好”。在其他应用可用 Fcitx5 快捷键"
-              "（通常是 Ctrl+空格）切换到中州韵。必要时在中州韵里按 F4 选择 XHUP Flow 小鹤音形。")
+FIRST = label("In Rime, type jqunihc and press Space to enter 就是你好. "
+              "If you see English letters, switch to Rime with your Fcitx5 hotkey "
+              "(usually Ctrl+Space). Press F4 in Rime to select XHUP Flow 小鹤音形.",
+              "在中州韵里输入 jqunihc 后按空格，应上屏“就是你好”。若显示英文字母，"
+              "用 Fcitx5 快捷键（通常是 Ctrl+空格）切换到中州韵。"
+              "按 F4 可选择 XHUP Flow 小鹤音形。")
 PAUSED = label("Learning is paused. Your dictionary is preserved. The installed Lua plugin "
                "must support bounded learning to save new choices.",
                "学习已暂停，原词库已保留。保存新选择需要支持限额学习的 Lua 插件。")
@@ -56,6 +57,8 @@ class Window(Gtk.Window):
         self.body = Gtk.Label(xalign=0, yalign=0, selectable=False, wrap=True, max_width_chars=56)
         layout.pack_start(self.body, True, True, 0)
         self.preview = Gtk.Entry()
+        self.activate_once = False
+        self.preview.connect("focus-in-event", self.preview_focused)
         self.preview.set_placeholder_text(label("Try typing here", "在此试打"))
         self.preview.set_no_show_all(True)
         layout.pack_start(self.preview, False, False, 0)
@@ -105,7 +108,20 @@ class Window(Gtk.Window):
         self.rollback.set_visible(bool(state))
         self.remove.set_visible(bool(state.get("installed")))
 
+    def preview_focused(self, *_):
+        if self.activate_once:
+            GLib.idle_add(self.activate_preview)
+        return False
+
+    def activate_preview(self):
+        if self.activate_once and self.preview.has_focus() and self.is_active():
+            self.activate_once = False
+            if not self.preview.get_text():
+                self.controller.activate_preview()
+        return False
+
     def focus_preview(self):
+        self.activate_once = True
         self.preview.show()
         self.preview.grab_focus()
         return False
@@ -131,6 +147,7 @@ class Window(Gtk.Window):
             if response != Gtk.ResponseType.OK:
                 return False
         self.running = True
+        self.activate_once = False
         self.preview.hide()
         self.row.set_sensitive(False)
         self.body.set_text(label("Checking files and deploying Rime. Keep this window open.",
@@ -141,7 +158,7 @@ class Window(Gtk.Window):
 
     def worker(self, action):
         try:
-            self.controller = Controller(self.focus_preview)
+            self.controller = Controller()
             result = run(self.paths, self.controller, action)
             text = {
                 "recovered": label("Interrupted changes were restored. Run setup again.",

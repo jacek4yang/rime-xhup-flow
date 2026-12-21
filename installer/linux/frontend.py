@@ -133,8 +133,7 @@ class LiveCheck:
 
 
 class Controller:
-    def __init__(self, focus=None):
-        self.focus = focus
+    def __init__(self):
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.restart = False
         self.login = False
@@ -342,8 +341,6 @@ class Controller:
             raise Conflict("Fcitx5 stopped. Sign in again and retry Setup.")
         if meta.get("action") == "install":
             LiveCheck(self).run()
-        if self.focus:
-            GLib.idle_add(self.focus)
         group = self.call("CurrentInputMethodGroup")[0]
 
         def activate():
@@ -362,6 +359,23 @@ class Controller:
             return False
 
         self.wait(activate)
+
+    def activate_preview(self):
+        # Per-window input state can be reset when GTK creates a new context.
+        # Only the setup entry requests this activation, after gaining focus.
+        # Never block the GTK main loop on a D-Bus request.
+        self.bus.call(
+            NAME,
+            "/controller",
+            CONTROLLER,
+            "Activate",
+            None,
+            None,
+            Gio.DBusCallFlags.NO_AUTO_START,
+            2000,
+            None,
+            None,
+        )
 
     def restore(self, tx):
         self.start()
