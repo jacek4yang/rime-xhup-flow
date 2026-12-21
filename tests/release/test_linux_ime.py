@@ -160,6 +160,48 @@ class Transaction(unittest.TestCase):
             self.paths.recover(self.frontend)
             self.assertEqual(self.path.read_bytes(), b"after")
 
+    def test_restart_previous_frontend_on_reopen_during_file_changes(self):
+        with self.paths.lock():
+            tx = self.paths.begin(self.files, self.metadata)
+            journal.atomic(self.paths.state / "restart", b"1")
+            self.paths.apply(tx, self.files)
+        self.assertTrue(self.paths.interrupted())
+        self.frontend.restart = False
+        self.assertEqual(install.run(self.paths, self.frontend, "install"), "recovered")
+        self.assertTrue(self.frontend.restart)
+        self.frontend.restore.assert_called_once()
+        self.assertFalse(self.paths.interrupted())
+        self.assertEqual(self.path.read_bytes(), b"before")
+
+    def test_restart_if_interrupted_after_exit_before_pending(self):
+        with self.paths.lock():
+            journal.atomic(self.paths.state / "restart", b"1")
+        self.frontend.restart = False
+        self.assertEqual(install.run(self.paths, self.frontend, "install"), "recovered")
+        self.assertTrue(self.frontend.restart)
+        self.frontend.start.assert_called_once()
+        self.frontend.stop.assert_not_called()
+        self.assertFalse(self.paths.interrupted())
+
+    def test_preserve_unowned_directories_on_recovery(self):
+        with self.paths.lock():
+            other = self.paths.state / "verify-unrelated"
+            other.mkdir()
+            with self.paths.workspace() as root:
+                (root / "compile.tmp").write_bytes(b"synthetic")
+                # Moving the original and replacing its path must not grant
+                # ownership over a different directory.
+                root.rename(self.paths.state / "moved")
+                root.mkdir()
+                (root / "user.txt").write_bytes(b"keep")
+            self.assertTrue(other.exists())
+            self.assertEqual((root / "user.txt").read_bytes(), b"keep")
+            with self.paths.workspace() as root:
+                (root / "compile.tmp").write_bytes(b"synthetic")
+                self.paths.clear_workspace()
+                self.assertFalse(root.exists())
+            self.assertFalse(self.paths.load("staging"))
+
     def test_prevent_later_overwrite_or_symlink(self):
         with self.paths.lock():
             with self.assertRaises(config.Conflict), self.paths.lock():

@@ -2,7 +2,6 @@
 
 import json
 import subprocess
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -392,6 +391,10 @@ def verify_installed(paths, plan, root):
 def transaction(paths, frontend, plan, root):
     meta = plan.metadata
     action = meta["action"]
+    # The frontend must exit before we can snapshot its final user.yaml.
+    # Persist its previous state before the gap preceding the file journal.
+    if frontend.running():
+        atomic(paths.state / "restart", b"1")
     frontend.stop()
     try:
         if action == "install":
@@ -418,22 +421,26 @@ def transaction(paths, frontend, plan, root):
         raise
     finally:
         frontend.start()
+        atomic(paths.state / "restart", None)
 
 
 def run(paths, frontend, action):
     with paths.lock():
-        if paths.load("pending"):
-            frontend.stop()
+        if paths.interrupted():
+            pending = paths.load("pending")
+            if pending:
+                frontend.stop()
+            if paths.load("restart") or (pending and pending.get("group")):
+                frontend.restart = True
             try:
                 paths.recover(frontend)
             finally:
                 frontend.start()
+            atomic(paths.state / "restart", None)
+            paths.clear_workspace()
             return "recovered"
         previous = paths.info()
-        with tempfile.TemporaryDirectory(
-            dir=paths.state, prefix="verify-"
-        ) as directory:
-            root = Path(directory)
+        with paths.workspace() as root:
             if action == "install":
                 plan = stage_install(paths, previous, root)
             elif action == "rollback":

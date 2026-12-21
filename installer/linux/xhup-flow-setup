@@ -69,19 +69,24 @@ class Window(Gtk.Window):
         self.paths, self.controller = Paths.current(), Controller()
         self.body.set_text(ABOUT)
         login = self.controller.needs_login()
-        if login:
+        if self.paths.interrupted():
+            self.body.set_text(label(
+                "Setup was interrupted. Finish typing, then recover the previous session before continuing.",
+                "安装曾意外中断。请先完成输入，再恢复之前的状态并继续安装。"))
+        elif login:
             self.body.set_text(ABOUT + "\n\n" +
                                label("Install also selects Fcitx5 for this account. A new login is required.",
                                      "安装将为当前账户选择 Fcitx5。请在完成后注销并重新登录。"))
         install = self.button(label("Install and select Fcitx5", "安装并选择 Fcitx5") if login else
                               label("Install or repair", "安装或修复"), "install")
+        self.install = install
         install.get_style_context().add_class("suggested-action")
         self.rollback = self.button(label("Roll back", "回滚"), "rollback")
         self.remove = self.button(label("Remove for me", "为我卸载"), "remove")
         self.show_all()
         self.actions()
         install.grab_focus()
-        if resume:
+        if resume and not self.paths.interrupted():
             if self.paths.contents(RESUME) != AFTER_LOGIN:
                 GLib.idle_add(self.close)
             else:
@@ -105,8 +110,15 @@ class Window(Gtk.Window):
 
     def actions(self):
         state = self.paths.info()
-        self.rollback.set_visible(bool(state))
-        self.remove.set_visible(bool(state.get("installed")))
+        pending = self.paths.interrupted()
+        self.rollback.set_visible(bool(state) and not pending)
+        self.remove.set_visible(bool(state.get("installed")) and not pending)
+        if pending:
+            self.install.set_label(label("Recover interrupted setup", "恢复中断的安装"))
+        elif self.controller.needs_login():
+            self.install.set_label(label("Install and select Fcitx5", "安装并选择 Fcitx5"))
+        else:
+            self.install.set_label(label("Install or repair", "安装或修复"))
 
     def preview_focused(self, *_):
         if self.activate_once:

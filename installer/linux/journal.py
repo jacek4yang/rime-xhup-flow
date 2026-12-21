@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 import pwd
+import shutil
 import stat
 import tempfile
 from contextlib import contextmanager
@@ -135,6 +136,44 @@ class Paths:
     def load(self, name):
         raw = read(self.state / name)
         return json.loads(raw) if raw else None
+
+    def interrupted(self):
+        return bool(self.load("pending") or self.load("restart"))
+
+    def clear_workspace(self):
+        """Only remove the exact private staging directory recorded under the lock."""
+        marker = self.load("staging")
+        if not marker:
+            return
+        name = marker["name"]
+        if Path(name).name != name or not name.startswith("verify-"):
+            raise Conflict("Invalid staging record at " + str(self.state))
+        root = self.state / name
+        try:
+            info = root.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if (
+                stat.S_ISDIR(info.st_mode)
+                and info.st_uid == os.geteuid()
+                and info.st_dev == marker["device"]
+                and info.st_ino == marker["inode"]
+            ):
+                shutil.rmtree(root)
+        atomic(self.state / "staging", None)
+
+    @contextmanager
+    def workspace(self):
+        self.clear_workspace()
+        root = Path(tempfile.mkdtemp(prefix="verify-", dir=self.state))
+        info = root.stat()
+        marker = {"name": root.name, "device": info.st_dev, "inode": info.st_ino}
+        atomic(self.state / "staging", encode(marker))
+        try:
+            yield root
+        finally:
+            self.clear_workspace()
 
     def snapshot(self, tx, entry):
         if entry["before"] is None:
