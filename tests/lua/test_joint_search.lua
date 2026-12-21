@@ -423,10 +423,11 @@ do
   end
   local _, warm = digest("abcdaa", true)
   check(warm.reused_glyph_groups and warm.reused_glyph_groups > 0, "warm query must actually reuse groups")
-  local plan_hits = 0
+  local plan_hits, edge_hits = 0, 0
+  local function shared_score(t) return -#t end
   local function frontier_digest(raw, cached)
     local provide, stats = search.lexicon(raw, owner, al, reverse_empty, bounds,
-      function(t) return -#t end, cached and memo or nil, 9000, true, index, false, cached)
+      shared_score, cached and memo or nil, 9000, true, index, false, cached)
     local result = search.search(raw, provide, nil, true)
     local all = {}
     for _, node in ipairs(result.paths) do
@@ -435,6 +436,7 @@ do
         p.canonical_key or '',table.concat(p.sources, ',')}, "|")
     end
     plan_hits = plan_hits + (stats.mixed_plan_hits or 0)
+    edge_hits = edge_hits + (stats.reused_edges or 0)
     return table.concat(all, "\n"), stats.truncated, stats.normalization_budget, result.truncated_edges
   end
   local function same(raw)
@@ -453,6 +455,7 @@ do
   same(sequence)
   same(sequence .. "abcd")
   check(plan_hits > 0, "test must exercise actual mixed frontier reuse")
+  check(edge_hits > 20, "test must reuse lexical edges across edits")
   -- Rime 1.10's bundled 2023 Lua exposes decode on Memory, not Memory.dict.
   local native_dict = owner.dict
   owner.dict = nil

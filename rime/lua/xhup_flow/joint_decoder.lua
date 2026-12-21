@@ -359,7 +359,19 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
   assert(not shared or (shared.memory == memory and shared.aliases == aliases and shared.reverse == reverse),
     "cache dictionary owner mismatch")
   local canonical, static, normalized = {}, {}, {}
-  local normalization_seen = {}
+  -- A key can have spent only a normalization probe (false), or have
+  -- already reached the canonical dictionary (true). Both affect budgets.
+  local charged, recording = {}, nil
+  local tail_probe, observed, templates
+  local function check_tail(code)
+    -- Only the final four-key probe can charge a key before this walk.
+    -- Track where changing that lookup would change a budget decision.
+    if recording and #code == 4 then
+      observed = observed or {}
+      observed[code] = true
+    end
+    return code == tail_probe
+  end
   -- Compatibility depends on the following keys. Never reuse a penalized edge
   -- at a position without the same primary full-code evidence (or vice versa).
   local prepared = {
@@ -372,6 +384,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
   local function lookup(owner, cache, code, bound)
     local cached = cache[code]
     if cached then return cached end
+    if recording and owner == memory then recording[code] = true end
     local index = shared and (owner == memory and shared.canonical or shared.static)
     local remembered = index and index[code]
     if remembered then
@@ -440,14 +453,15 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     for _, item in ipairs(projected_rows(text)) do
       local code = item.spelling
       -- Replay cold-query quotas even when immutable projection rows are cached.
-      if not canonical[code] and not normalization_seen[code] then
+      if not canonical[code] and charged[code] == nil and not check_tail(code) then
         if normalization_left == 0 then
           stats.normalization_budget = stats.normalization_budget + 1
           return nil -- A budget miss is not a dictionary miss; do not cache it.
         end
         normalization_left = normalization_left - 1
+        charged[code] = false
+        if recording then recording[code] = false end
       end
-      normalization_seen[code] = true
       if item.id and (not best or item.weight > best.weight) then best = item end
     end
     normalized[text] = best or false
@@ -596,7 +610,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     -- Only reuse work already charged by this query. A warm session must
     -- not change the search frontier by skipping a logical probe.
     if indexed_prefix and not indexed_prefix(code) then return {} end
-    if not canonical[code] then
+    if not canonical[code] and not charged[code] and not check_tail(code) then
       if budget.left <= 0 then return {} end
       budget.left = budget.left - 1
     end
@@ -627,6 +641,7 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     if #code == 4 and split_penalty > 0 and lens:find("\4", 1, true) then
       local first = lookup(aliases, static, code, 12)[1]
       if first and first.glyph_count == 1 then
+        if start == #raw - 4 then tail_probe = code end
         for _, item in ipairs(lookup(memory, canonical, code, 64)) do
           if item.text == first.text then primary_seen[start] = item.text; return item.text end
         end
@@ -635,8 +650,53 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
     primary_seen[start] = false
     return nil
   end
+  -- Reuse only a consecutive walk from offset zero. A suffix can alter
+  -- canonical probe counts even far from the edit: the final shape is
+  -- looked up at the first offset. Only reuse steps whose budget tests
+  -- are independent of the changed lookahead.
+  -- The log lives for one edit and contains no mutable dictionary objects.
+  local prior, walk
+  if plans and #raw > 10 then
+    prior = shared.walk
+    walk = { score = score, index = raw_prefix, lengths = lengths, penalty = split_penalty }
+    if not prior or prior.score ~= score or prior.index ~= raw_prefix
+        or prior.lengths ~= lengths or prior.penalty ~= split_penalty then prior = nil end
+    shared.walk = walk
+  elseif shared then shared.walk = nil end
   local total_mixed_probes = 224
   return function(start)
+    if walk then
+      if #walk == 0 then
+        if start == 0 then
+          primary_at(#raw - 4)
+          -- Keep this precharge separate. A later direct read must still
+          -- be recorded, even when it happens to touch the same key.
+          if tail_probe then canonical[tail_probe] = nil end
+        else prior = nil end
+        walk.tail = tail_probe
+      end
+      local old = prior and prior[#walk+1]
+      if old and old.start == start and old.right < common
+          and (prior.tail == tail_probe or not old.observed
+            or not (old.observed[prior.tail] or old.observed[tail_probe])) then
+        for code, native in pairs(old.charges) do charged[code] = native end
+        -- Restore the exact first spelling and prepared-edge limit, also
+        -- for mixed words with more than one possible native reading.
+        if old.templates then
+          for _, edge in ipairs(old.templates) do
+            local bucket = edge.split and prepared.split or prepared.plain
+            bucket[edge.source][edge.slot] = edge
+          end
+          prepared_count = prepared_count + #old.templates
+        end
+        stats.normalization_budget, stats.truncated = old.missed, old.truncated
+        stats.reused_edges = (stats.reused_edges or 0) + 1
+        total_mixed_probes = old.remaining
+        walk[#walk+1] = old
+        return old.edges
+      end
+      prior, recording = nil, {}
+    end
     normalization_left = 32
     local edges = {}
     local remaining = #raw - start
@@ -676,6 +736,11 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
           shape_evidence = shape or (glyph_count == 1 and math.max(0, #code - 2) or 0) }
         if prepared_count < 1024 then
           cache[cache_key] = edge
+          if recording then
+            templates = templates or {}
+            edge.split, edge.slot = split, cache_key
+            templates[#templates+1] = edge
+          end
           prepared_count = prepared_count + 1
         end
       end
@@ -748,6 +813,21 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
           score(item.text, item.weight, item.sound) + benefit, item.sound, item.spelling .. " ", hit.shape, penalty)
       end
       total_mixed_probes = total_mixed_probes - steps + budget.left
+    end
+    if walk then
+      -- Cover absent as well as present spellings. Never reuse a terminal
+      -- edge, a clipped token window, or a truncated mixed continuation
+      -- that could have extended into the edited suffix.
+      local right = start + 5
+      for i=1,#native_lengths do
+        right = math.max(right, start + native_lengths:byte(i))
+      end
+      local layers = plans[start]
+      if layers and #layers > 0 then right = math.max(right, layers[#layers].right) end
+      walk[#walk+1] = { start = start, right = right, edges = edges, charges = recording,
+        missed = stats.normalization_budget, truncated = stats.truncated,
+        remaining = total_mixed_probes, observed = observed, templates = templates }
+      recording, observed, templates = nil, nil, nil
     end
     return edges
   end, stats
