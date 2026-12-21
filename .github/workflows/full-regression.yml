@@ -69,6 +69,8 @@ jobs:
           test -n "$plugin"
           sudo install -m 755 /tmp/xhup-supported-lua/librime-lua.so "$plugin"
           tests/librime/run-default.sh /tmp/native-audit-input/package /tmp/full-default
+          python3 tests/librime/run_joint_regression.py --deployed /tmp/full-default/profile \
+            --shared-data-dir /usr/share/rime-data --cli target/debug/xhup-cli --output /tmp/full-writer
           cp target/debug/xhup-cli /tmp/native-audit-input/xhup-cli
           cp /tmp/xhup-supported-lua/librime-lua.so /tmp/native-audit-input/librime-lua.so
           python3 tests/librime/audit_shards.py prepare --root /tmp/native-audit-input \
@@ -116,7 +118,8 @@ jobs:
           apt_sources=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
           sudo apt-get "${apt_sources[@]}" update
           sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends \
-            librime-dev librime-bin rime-prelude pkg-config librime-plugin-lua lua5.4
+            librime-dev librime-bin rime-prelude pkg-config librime-plugin-lua lua5.4 \
+            libboost-dev libgoogle-glog-dev libyaml-cpp-dev libmarisa-dev darts python3-yaml
           plugin=$(dpkg -L librime-plugin-lua | grep '/librime-lua.so$')
           test -n "$plugin"
           sudo install -m 755 /tmp/native-audit-input/librime-lua.so "$plugin"
