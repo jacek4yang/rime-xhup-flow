@@ -122,6 +122,14 @@ int main(int argc, char **argv) {
     capture_texts(texts_on, sizeof(texts_on));
     rime->clear_composition(session);
 
+    /* #150. The real binding can inherit the original sentence comment
+     * when a shadow supplies the empty string. Check the rendered menu. */
+    type_keys("nihcvegeuurufawojtdesuduhduikeyi");
+    found = candidate_comment("你好这个输入法我觉得速度还是可以", comment, sizeof(comment));
+    report(found && !strstr(comment, "☯") && !strstr(comment, "⚡"),
+           "#150 sentence keeps its text without inherited decorations", comment);
+    rime->clear_composition(session);
+
     /* 2. 关闭开关:提示消失;候选文本序列逐项相同。 */
     rime->set_option(session, "quick_hint", 0);
     type_keys("uijm");

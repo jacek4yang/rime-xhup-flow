@@ -7,8 +7,7 @@
 # 运行环境必须已安装 librime-plugin-lua(否则 lua_filter 组件被跳过,
 # 提示审计必然失败 —— 这同时反向验证插件确实在场)。
 #
-# 无插件降级路径由 CI 主冒烟覆盖:runtime smoke 在不安装插件的 job 变体
-# 中部署同一方案,输入行为必须完整(见 ci.yml librime 作业步骤顺序)。
+# run-missing-lua.sh separately rejects a missing plugin in 3.x.
 #
 # 依赖: rime_deployer、pkg-config、librime 开发头文件、C 编译器、
 # librime-lua 插件。共享数据目录可用 RIME_SHARED_DATA_DIR 覆盖。
