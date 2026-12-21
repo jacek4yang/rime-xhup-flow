@@ -4,6 +4,13 @@
 #include <rime/candidate.h>
 #include <string_view>
 
+int xhup_assign_input(RimeSessionId id, const char *keys) {
+  const auto session = rime::Service::instance().GetSession(id);
+  if (!session || !session->context()) return 0;
+  session->context()->set_input(keys);
+  return session->context()->input() == keys;
+}
+
 int xhup_candidate_match(RimeSessionId id, const char *text, size_t limit,
                          XhupCandidateMatch *result) {
   *result = {-1, -1, 0, 0, 0, 0};

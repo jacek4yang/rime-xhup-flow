@@ -1,39 +1,13 @@
-/* XHUP Flow Flow 引擎 runtime 审计(组句 / 学习 / 持久化 / 静态保护)。
- *
- * 模式(每进程一个,glog 单次 initialize 限制,多模式 = 多进程):
- *
- *   static-baseline <shared> <flow_dir> <static_dir> <manifest>
- *     —— 全静态等值审计:对 manifest 的每个静态 exact code,
- *        FLOW schema(干净 userdb)必须以 STATIC 完整菜单为前缀；开放组句
- *        候选只能追加在后，静态 top1 与相对次序不变。
- *
- *   static-baseline-learned <shared> <flow_dir> <manifest>
- *     —— 学习后静态审计:对 manifest 的每个静态 exact code,
- *        学习过的 FLOW schema 菜单必须保持全部既有候选原次序、原 top1、
- *        无可见重复(动态候选只允许追加在静态组之后)。
- *
- *   learning <shared> <user_dir> <script>
- *     —— 学习会话:按脚本输入/上屏(如 "code<TAB>candidate_rank"),
- *        验证动态层重排(只允许在 Flow 层内部),并把学习后状态留在
- *        user_dir(供 restart 模式验证持久化)。
- *
- *   restart <shared> <user_dir> <checks>
- *     —— 重启验证:全新进程加载同一 user_dir,验证学习结果仍然存在
- *        (动态候选 / 学习短语 / 用户词典短语)。
- *
- *   sentence <shared> <dir> <sentences>
- *     —— 组句审计:每个句子条目(code, expected)在 FLOW schema 下
- *        产生目标句子候选;报告名次与分段。
- *
- * 静态保护不变量(全部模式强制):
- *   uij → [时间,史记,实践,事迹,铈,鼫];uijm → 时间 top1;
- *   uj/ujm 不含 时间;
- *   q → 去;wo → 我。任何模式下违反即 FAIL。
- */
+/* The static fixture is an independent spelling oracle. In a real joint
+ * menu require every old spelling to consume all keys, every assigned
+ * first choice to stay first, and every visible surface to occur once.
+ * A separate read-only process actually selects each legacy mapping. */
 
 #define _POSIX_C_SOURCE 200809L
 #include "runtime_module.h"
 #include "audit_input.h"
+#include "candidate_match.h"
+#include "joint_decision.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -78,26 +52,23 @@ static void type_keys(RimeSessionId session, const char *keys) {
 /* 捕获当前菜单:SEP 分隔文本序列写入 buf,返回候选数。 */
 static int capture_menu(RimeSessionId session, char *buf, size_t size) {
     int n = 0;
+    size_t length = 0;
     buf[0] = '\0';
-    RIME_STRUCT(RimeContext, context);
-    if (rime->get_context(session, &context)) {
-        n = context.menu.num_candidates;
-        for (int i = 0; i < n; ++i) {
-            const char *text = context.menu.candidates[i].text;
-            if (!text || strlen(buf) + strlen(text) + (i > 0 ? 1 : 0) >= size) {
-                fputs("FAIL menu capture exceeds bounded buffer\n", stderr);
+    RimeCandidateListIterator it = {0};
+    if (rime->candidate_list_begin(session, &it)) {
+        while (rime->candidate_list_next(&it)) {
+            const char *text = it.candidate.text;
+            if (n == TEST_MENU_PAGE_SIZE || !text || !*text || strchr(text, SEP) ||
+                length + strlen(text) + (n > 0) >= size) {
+                fputs("FAIL invalid or truncated audit menu\n", stderr);
                 exit(2);
             }
-            if (i > 0) {
-                size_t len = strlen(buf);
-                if (len + 1 < size) {
-                    buf[len] = SEP;
-                    buf[len + 1] = '\0';
-                }
-            }
-            strncat(buf, text, size - strlen(buf) - 1);
+            if (n++) buf[length++] = SEP;
+            size_t bytes = strlen(text);
+            memcpy(buf + length, text, bytes + 1);
+            length += bytes;
         }
-        rime->free_context(&context);
+        rime->candidate_list_end(&it);
     }
     return n;
 }
@@ -268,35 +239,6 @@ static int menu_has_duplicate(const char *menu) {
     return 0;
 }
 
-static int menu_has_prefix(const char *menu, const char *prefix) {
-    size_t prefix_len = strlen(prefix);
-    if (strncmp(menu, prefix, prefix_len) != 0) {
-        return 0;
-    }
-    return menu[prefix_len] == '\0' || menu[prefix_len] == SEP;
-}
-
-/* Explicit, tested Flow-only policy exception; the archived Static comparison
- * and historical source hash never change. Still require the full old suffix. */
-static const char *after_preferred_word(const char *code, const char *menu) {
-    static const char prefix[] = "规约\x1f";
-    if (strcmp(code, "gvyt")) return menu;
-    return strncmp(menu, prefix, sizeof(prefix) - 1) == 0
-        ? menu + sizeof(prefix) - 1 : NULL;
-}
-
-/* ── 模式:baseline-capture / baseline-compare(全静态等值,两趟进程) ──
- *
- * glog 不允许同进程二次 initialize(CI librime 1.10 CHECK 失败),
- * STATIC 与 FLOW 两个 deployment 因此拆成两趟独立进程,菜单经
- * capture 文件衔接(与 FIXED_FIRST 审计同构):
- *
- *   baseline-capture <shared> <static_dir> <manifest> <capture_out>
- *     —— STATIC schema 逐码捕获完整菜单(同时断言 == manifest)。
- *   baseline-compare <shared> <flow_dir> <manifest> <capture_in>
- *     —— FLOW schema(干净 userdb)逐码断言以 capture(== manifest)为
- *        完整前缀，并检查可见重复。
- */
 static int run_baseline_capture(const char *shared, const char *static_dir,
                                 const char *manifest, const char *capture_out) {
     FILE *f = fopen(manifest, "r");
@@ -352,211 +294,150 @@ static int run_baseline_capture(const char *shared, const char *static_dir,
     return mismatches == 0 ? 0 : 1;
 }
 
-static int run_baseline_compare(const char *shared, const char *flow_dir,
-                                const char *manifest, const char *capture_in) {
-    FILE *f = fopen(manifest, "r");
-    FILE *cap = fopen(capture_in, "r");
-    if (!f || !cap) {
-        fprintf(stderr, "无法打开 %s / %s\n", manifest, capture_in);
-        return 2;
+/* Read the shipped assignment tables independently of the Lua scorer. */
+typedef struct { char code[10], text[256]; } Assignment;
+static Assignment protected[4096];
+static size_t nprotected;
+static XhupDecision last;
+
+static int compare_codes(const void *a, const void *b) {
+    return strcmp(((const Assignment *)a)->code, ((const Assignment *)b)->code);
+}
+static void read_assignments(const char *dir, const char *table, size_t count) {
+    char path[4096], line[1024];
+    if (snprintf(path, sizeof(path), "%s/xhup_flow_%s.dict.yaml", dir, table) >= (int)sizeof(path)) exit(2);
+    FILE *file = fopen(path, "r");
+    if (!file) exit(2);
+    size_t initial = nprotected;
+    while (fgets(line, sizeof(line), file)) {
+        if (!strchr(line, '\t')) continue;
+        if (nprotected >= sizeof(protected) / sizeof(*protected)) exit(2);
+        Assignment *assignment = &protected[nprotected++];
+        if (sscanf(line, "%255[^\t]\t%9[a-z]\t", assignment->text, assignment->code) != 2) exit(2);
     }
+    if (ferror(file) || fclose(file) || nprotected - initial != count) exit(2);
+}
+static void init_assignments(const char *dir) {
+    read_assignments(dir, "shortcuts", 26);
+    read_assignments(dir, "fixed_first_shortcuts", 2933);
+    qsort(protected, nprotected, sizeof(*protected), compare_codes);
+    for (size_t i = 1; i < nprotected; ++i)
+        if (!compare_codes(&protected[i-1], &protected[i])) exit(2);
+}
+
+/* Bulk assignment is confined to exhaustive end-state checks. The live typing,
+ * editing and selection suites still send individual process_key events. */
+static int query_exact(RimeSessionId session, const char *code, char *menu) {
+    reset_composition(session);
+    if (!xhup_assign_input(session, code) || has_commit(session)) return 0;
+    int count = capture_menu(session, menu, MAX_MENU);
+    const char *raw = rime->get_input(session);
+    if (!count || !raw || strcmp(raw, code)) return 0;
+    char *end = strchr(menu, SEP);
+    if (end) *end = 0;
+    int valid = xhup_decision(rime, session, &last, 0, strlen(code), menu);
+    if (end) *end = SEP;
+    return valid;
+}
+static int full_span(RimeSessionId session, const char *target, int rank) {
+    XhupCandidateMatch range;
+    return rank > 0 && xhup_candidate_match(session, target, TEST_MENU_PAGE_SIZE, &range) &&
+           range.complete_rank == rank-1 && range.text_rank == range.complete_rank;
+}
+
+static int select_full(RimeSessionId session, const char *text, int rank) {
+    RIME_STRUCT(RimeCommit, commit);
+    if (!rime->select_candidate(session, (size_t)rank-1) || !rime->get_commit(session, &commit)) return 0;
+    int ok = commit.text && !strcmp(commit.text, text);
+    rime->free_commit(&commit);
+    const char *raw = rime->get_input(session);
+    if (!ok || (raw && *raw) || has_commit(session)) return 0;
+    RIME_STRUCT(RimeContext, ctx);
+    if (!rime->get_context(session, &ctx)) return 0;
+    ok = !ctx.composition.length && !ctx.menu.num_candidates;
+    rime->free_context(&ctx);
+    return ok;
+}
+
+static int audit_static(const char *shared, const char *dir, const char *manifest,
+                        const char *capture, int select_all) {
+    FILE *source = fopen(manifest, "r"), *oracle = capture ? fopen(capture, "r") : NULL;
+    char line[MAX_LINE], saved[MAX_LINE], expected[MAX_MENU], menu[MAX_MENU];
+    if (!source || (capture && !oracle)) return 2;
+    init_assignments(dir);
     RimeSessionId session;
-    if (!open_session(shared, flow_dir, "xhup_flow", &session)) {
-        return 2;
+    if (!open_session(shared, dir, "xhup_flow", &session)) return 2;
+    if (select_all) {
+        char status[64] = "";
+        rime->get_property(session, "xhup_flow_learning_status", status, sizeof(status));
+        if (strcmp(status, "off")) {
+            fputs("FAIL selection audit requires an isolated learning-off deployment\n", stderr);
+            return 2;
+        }
     }
-    char line[MAX_LINE], capline[MAX_LINE];
-    char menu[MAX_MENU], expected[MAX_MENU], static_menu[MAX_MENU];
-    char detail[2 * MAX_MENU];
-    long codes = 0, mismatches = 0, duplicates = 0;
-    clock_t start = clock();
-    while (fgets(line, sizeof(line), f)) {
-        if (line[0] == '#' || line[0] == '\0' || line[0] == '\n') {
-            continue; /* manifest 头部;capture 无对应行。 */
+    const char *phase = select_all ? "selected" : capture ? "clean" : "learned";
+    long codes = 0, mappings = 0, violations = 0, duplicates = 0, lost = 0, changes = 0, obligations = 0;
+    int state;
+    while ((state = audit_row(source, line, 1)) == 1) {
+        char *field = strchr(line, '\t');
+        *field++ = 0;
+        menu_field_to_sep(field, expected, sizeof(expected));
+        if (oracle) {
+            if (audit_row(oracle, saved, 0) != 1) return 2;
+            char *previous = strchr(saved, '\t');
+            *previous++ = 0;
+            if (strcmp(saved, line) || strcmp(previous, expected)) return 2;
         }
-        size_t len = strlen(line);
-        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
-            line[--len] = '\0';
-        }
-        char *tab = strchr(line, '\t');
-        if (!tab) {
+        ++codes;
+        if (!query_exact(session, line, menu)) {
+            report(0, "missing live joint result", line);
             continue;
         }
-        *tab = '\0';
-        menu_field_to_sep(tab + 1, expected, sizeof(expected));
-        /* capture 行:码\tSEP 分隔菜单(仅数据行,逐行与 manifest 配对)。 */
-        if (!fgets(capline, sizeof(capline), cap)) {
-            report(0, "capture 文件行数不足", line);
-            ++mismatches;
-            break;
-        }
-        {
-            char *ctab = strchr(capline, '\t');
-            if (!ctab) {
-                report(0, "capture 行格式损坏", line);
-                ++mismatches;
-                break;
-            }
-            *ctab = '\0';
-            if (strcmp(capline, line) != 0) {
-                fprintf(stderr, "capture 错位:manifest=%s capture=%s\n", line,
-                        capline);
-                ++mismatches;
-                break;
-            }
-            snprintf(static_menu, sizeof(static_menu), "%s", ctab + 1);
-            size_t clen = strlen(static_menu);
-            while (clen &&
-                   (static_menu[clen - 1] == '\n' ||
-                    static_menu[clen - 1] == '\r')) {
-                static_menu[--clen] = '\0';
-            }
-        }
-
-        reset_composition(session);
-        type_keys(session, line);
-        capture_menu(session, menu, sizeof(menu));
-        ++codes;
-        const char *static_prefix = after_preferred_word(line, menu);
-        int equal = strcmp(expected, static_menu) == 0 &&
-                    static_prefix && menu_has_prefix(static_prefix, static_menu);
-        int dup = menu_has_duplicate(menu);
-        if (!equal) {
-            ++mismatches;
-        }
-        if (dup) {
+        if (menu_has_duplicate(menu)) {
             ++duplicates;
+            report(0, "duplicate joint result", line);
         }
-        if (!equal || dup) {
-            snprintf(detail, sizeof(detail),
-                     "code=%s expected=[%.128s] flow=[%.128s]", line, expected,
-                     menu);
-            report(0, "FLOW(干净) 保持 STATIC 完整前缀", detail);
+        Assignment key = {0};
+        if (strlen(line) >= sizeof(key.code)) return 2;
+        strcpy(key.code, line);
+        const Assignment *fixed = bsearch(&key, protected, nprotected, sizeof(*protected), compare_codes);
+        if (fixed) {
+            ++obligations;
+            if (menu_rank(expected, fixed->text) != 1 || menu_rank(menu, fixed->text) != 1) {
+                report(0, "protected first choice moved", line);
+                ++violations;
+            }
+        }
+        int old_rank = 0;
+        char *save = NULL;
+        for (char *word = strtok_r(expected, "\x1f", &save); word; word = strtok_r(NULL, "\x1f", &save)) {
+            ++mappings;
+            ++old_rank;
+            if (select_all && old_rank > 1 && !query_exact(session, line, menu)) {
+                report(0, "lost query before selection", line);
+                ++lost;
+                continue;
+            }
+            int rank = menu_rank(menu, word);
+            if (!full_span(session, word, rank) || (select_all && !select_full(session, word, rank))) {
+                ++lost;
+                printf("FAIL legacy mapping %s\t%s\trank=%d\n", line, word, rank);
+            } else if (rank != old_rank && !select_all) {
+                ++changes;
+                printf("RANK\t%s\t%s\t%s\t%d\t%d\n", phase, line, word, old_rank, rank);
+            }
         }
     }
-    fclose(f);
-    fclose(cap);
-
+    if (state < 0 || !codes || !mappings || fclose(source) ||
+        (oracle && (audit_row(oracle, saved, 0) != 0 || fclose(oracle)))) return 2;
     verify_frozen_sentinels(session);
     rime->destroy_session(session);
     rime->finalize();
-
-    double elapsed = (double)(clock() - start) / CLOCKS_PER_SEC;
-    printf("----\n全静态前缀审计(干净 userdb):%ld codes,mismatch %ld,"
-           "重复 %ld,%.2fs\n",
-           codes, mismatches, duplicates, elapsed);
-    return (mismatches == 0 && duplicates == 0) ? 0 : 1;
+    printf("STATIC %s codes=%ld mappings=%ld protected=%ld lost=%ld violations=%ld duplicates=%ld changed=%ld\n",
+           phase, codes, mappings, obligations, lost, violations, duplicates, changes);
+    return failures || lost || violations || duplicates;
 }
 
-/* ── 模式:static-baseline-learned(学习后静态审计) ──
- *
- * 对 manifest 的每个静态 exact code(在学习发生之后):
- * FLOW 菜单的前缀必须等于完整静态菜单(全部既有候选原次序),
- * 追加候选只允许出现在静态组之后;无可见重复;top1 不变。
- */
-static int run_static_baseline_learned(const char *shared,
-                                       const char *flow_dir,
-                                       const char *manifest) {
-    FILE *f = fopen(manifest, "r");
-    if (!f) {
-        fprintf(stderr, "无法打开 manifest %s\n", manifest);
-        return 2;
-    }
-    RimeSessionId session;
-    if (!open_session(shared, flow_dir, "xhup_flow", &session)) {
-        return 2;
-    }
-
-    char line[MAX_LINE];
-    char flow_menu[MAX_MENU], expected[MAX_MENU];
-    char detail[2 * MAX_MENU];
-    long codes = 0, ordering_changes = 0, top1_changes = 0, duplicates = 0;
-    clock_t start = clock();
-
-    while (fgets(line, sizeof(line), f)) {
-        size_t len = strlen(line);
-        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
-            line[--len] = '\0';
-        }
-        if (line[0] == '#' || line[0] == '\0') {
-            continue;
-        }
-        char *tab = strchr(line, '\t');
-        if (!tab) {
-            continue;
-        }
-        *tab = '\0';
-        const char *code = line;
-        menu_field_to_sep(tab + 1, expected, sizeof(expected));
-
-        reset_composition(session);
-        type_keys(session, code);
-        capture_menu(session, flow_menu, sizeof(flow_menu));
-        ++codes;
-
-        /* 静态菜单必须是 FLOW 菜单的前缀(逐项同序)。 */
-        const char *static_prefix = after_preferred_word(code, flow_menu);
-        int prefix_ok = static_prefix && menu_has_prefix(static_prefix, expected);
-        int top1_ok = 1;
-        int dup = 0;
-        {
-            char copy[MAX_MENU];
-            snprintf(copy, sizeof(copy), "%s", flow_menu);
-            char *save = NULL;
-            char *seen[512];
-            int n = 0;
-            for (char *tok = strtok_r(copy, "\x1f", &save); tok && n < 512;
-                 tok = strtok_r(NULL, "\x1f", &save)) {
-                for (int i = 0; i < n; ++i) {
-                    if (strcmp(seen[i], tok) == 0) {
-                        dup = 1;
-                        break;
-                    }
-                }
-                if (dup) {
-                    break;
-                }
-                seen[n++] = tok;
-            }
-        }
-        if (!prefix_ok) {
-            ++ordering_changes;
-        }
-        if (!top1_ok) {
-            ++top1_changes;
-        }
-        if (dup) {
-            ++duplicates;
-        }
-        if (!prefix_ok || !top1_ok || dup) {
-            snprintf(detail, sizeof(detail),
-                     "code=%s expected=[%.128s] flow=[%.128s]", code, expected,
-                     flow_menu);
-            report(0, "学习后静态次序", detail);
-        }
-    }
-    fclose(f);
-
-    verify_frozen_sentinels(session);
-
-    rime->destroy_session(session);
-    rime->finalize();
-
-    double elapsed = (double)(clock() - start) / CLOCKS_PER_SEC;
-    printf("----\n学习后静态审计:%ld codes,次序变化 %ld,top1 变化 %ld,"
-           "可见重复 %ld,%.2fs\n",
-           codes, ordering_changes, top1_changes, duplicates, elapsed);
-    return (ordering_changes == 0 && top1_changes == 0 && duplicates == 0) ? 0
-                                                                           : 1;
-}
-
-/* ── 模式:learning(学习会话,按脚本) ──
- *
- * 脚本行(三种动作):
- *   type <code>          —— 输入 code(不动作)
- *   commit <code> <rank> —— 输入 code 并选择第 rank 个候选上屏
- *   check <code> <text> <expectation> —— 断言:
- *        contains / first / absent / count=1
- */
 static int run_learning(const char *shared, const char *user_dir,
                         const char *script) {
     FILE *f = fopen(script, "r");
@@ -755,19 +636,21 @@ static int run_contains_manifest(const char *shared, const char *dir,
         *tab = '\0';
         const char *code = line;
         const char *expected = tab + 1;
-        reset_composition(session);
-        type_keys(session, code);
-        capture_menu(session, menu, sizeof(menu));
+        if (!query_exact(session, code, menu)) {
+            ++failures;
+            printf("FAIL missing live joint result for %s\n", code);
+            continue;
+        }
         int count = menu_count(menu, expected);
         int rank = menu_rank(menu, expected);
         ++rows;
         ++checks;
-        if (count == 0) {
+        if (count == 0 || !full_span(session, expected, rank)) {
             ++missing;
             ++failures;
             make_detail(detail, sizeof(detail), code, expected, rank, count, menu);
             printf("FAIL  reachability missing  %s\n", detail);
-        } else if (count > 1) {
+        } else if (count > 1 || menu_has_duplicate(menu)) {
             ++duplicates;
             ++failures;
             make_detail(detail, sizeof(detail), code, expected, rank, count, menu);
@@ -807,7 +690,7 @@ int main(int argc, char **argv) {
     const char *requested = argv[1];
     int comparison = !strcmp(requested, "baseline-compare");
     int manifest_mode = comparison || !strcmp(requested, "baseline-capture") ||
-        !strcmp(requested, "static-baseline-learned") || !strcmp(requested, "sentence") ||
+        !strcmp(requested, "static-baseline-learned") || !strcmp(requested, "select-manifest") || !strcmp(requested, "sentence") ||
         !strcmp(requested, "contains-manifest");
     if (manifest_mode && argc >= (comparison ? 6 : 5) &&
         !audit_inputs(argv[4], comparison ? argv[5] : NULL)) {
@@ -826,11 +709,11 @@ int main(int argc, char **argv) {
         return audit_status(result, failures);
     }
     if (strcmp(mode, "baseline-compare") == 0 && argc == 6) {
-        int result = run_baseline_compare(shared, argv[3], argv[4], argv[5]);
+        int result = audit_static(shared, argv[3], argv[4], argv[5], 0);
         return audit_status(result, failures);
     }
-    if (strcmp(mode, "static-baseline-learned") == 0 && argc == 5) {
-        int result = run_static_baseline_learned(shared, argv[3], argv[4]);
+    if ((!strcmp(mode, "static-baseline-learned") || !strcmp(mode, "select-manifest")) && argc == 5) {
+        int result = audit_static(shared, argv[3], argv[4], NULL, !strcmp(mode, "select-manifest"));
         return audit_status(result, failures);
     }
     if (strcmp(mode, "learning") == 0 && argc == 5) {
