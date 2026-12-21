@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "policy": "one-platform-rebuilt-release-v1",
+  "version": "3.0.0",
+  "accepted_rc": "3.0.0-rc.1",
+  "source_commit": "a319a46314af3dab92e8f636a81a98d415ce7051",
+  "build_manifest_sha256": "6d22f8418c0868d55fc12ab5622777bf9e02c3f738f28943ce656b2297f2e17a",
+  "repository": "jacek4yang/rime-xhup-flow",
+  "approved_by": "jacek4yang",
+  "approved_at": "2026-12-21T16:15:48Z",
+  "rationale": "The owner requested one fully tested platform and confirmed acceptance after Rime is ready with both immediate restart failures disclosed. Linux completed all 15 checks on this separate 3.0.0 build. Release the exact sealed files after same-source CI, all 16 regression partitions and artifact verification.",
+  "limitations": [
+    "Windows, macOS and Android platform acceptance remains UNVERIFIED. Windows and macOS desktop installers are unsigned. The macOS build is not notarized.",
+    "Mint 22.3 ships a Lua plugin without the bounded write API. It reports paused learning and preserves existing data. Writing, persistence and restore were exercised on stock Xubuntu 26.04.1.",
+    "Linux acceptance covers normal input after Rime is active and ready. In separate immediate restart stress tests of 3.0.0, Xed wrote a literal q and space during Rime maintenance on one run. On another run a GTK Reset after q cleared the first preedit and only a space remained. See https://github.com/jacek4yang/rime-xhup-flow/issues/219 and docs/release-3.0.0/mint-restart.tsv. Wait for Rime and confirm a candidate before Space.",
+    "Quality is measured on pinned public input. Some phrases lose rank or leave the search beam. See docs/release-3.0.0 for per-mode wins, losses and measured latency."
+  ],
+  "ci_run": 50834187499,
+  "runtime_run": 50834195299,
+  "package_run": 50834179344
+}

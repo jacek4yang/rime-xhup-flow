@@ -1,0 +1,179 @@
+{
+  "schema_version": 3,
+  "version": "3.0.0",
+  "accepted_rc": "3.0.0-rc.1",
+  "source_commit": "a319a46314af3dab92e8f636a81a98d415ce7051",
+  "build_manifest_sha256": "6d22f8418c0868d55fc12ab5622777bf9e02c3f738f28943ce656b2297f2e17a",
+  "artifacts": [
+    {
+      "name": "BUILD-INFO.txt",
+      "sha256": "55350aa3b2613c2a8480eb19814609de95768b81464dc9909aaeb8091288c952"
+    },
+    {
+      "name": "CANONICAL-SHA256SUMS.txt",
+      "sha256": "ca32d53f0d4a744e41ceccda994a14c79d95561266a5b9b8be04dcf4354265c8"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "sha256": "2e2f4b55764d786417a0236c268e37ce0a43dcf4b2e8608d1cbed67c2e9e7eb1"
+    },
+    {
+      "name": "xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb",
+      "sha256": "605400ba77f85120b711c0d9318a15375bce52b095a4f78b387855cbe1f9d3ae"
+    },
+    {
+      "name": "xhup-flow-rime-v3.0.0.zip",
+      "sha256": "d3a171aa1366d2476d6700bc6f228a2b3338043d8f1f4dc93b0becd6a02d3582"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-android-arm64.apk",
+      "sha256": "90349ccb0a6d25fd18a173ee5bc6d61fddaff6629b03817be575772d7af61a73"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-android-universal.apk",
+      "sha256": "04282e7238cd35877c0f0a392ae2ea14cbb869ecc97b0ba66a82aa4110ffc630"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-linux-amd64.deb",
+      "sha256": "0eaf7aa8a9482e3dc0970b38483dfb40ab800c38da8ee014140057b7b152d7f2"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-linux-x86_64.rpm",
+      "sha256": "f2e05de02f28f5a03d12ac8e38495b8ddd1564ae93847a5d31a2dde0e21aae5c"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-macos-universal.dmg",
+      "sha256": "b06f8fe123c4c3821ca00d6c0b6ac2031faa59acea3d8d7f85359b8e450e7370"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-windows-x64-setup.exe",
+      "sha256": "cec8d2ed775e40aad79dbc2d483d12e51f28acc9639816045fb5176a2b359790"
+    },
+    {
+      "name": "xhup-flow-trainer-v3.0.0-windows-x64.msi",
+      "sha256": "b3bd89e40bf173782e4d8319b013ab951f29fad926ce5ef0cb4708cbcfda4ac9"
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "windows",
+      "frontend": "Weasel (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "x64",
+      "artifact": "xhup-flow-rime-v3.0.0.zip",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "decoder_fault_recovery": "UNVERIFIED",
+        "flow_sentence_input": "UNVERIFIED",
+        "frontend_controls": "UNVERIFIED",
+        "joint_default": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "legacy_reachability": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "rollback_and_uninstall": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED",
+        "upgrade_from_v2": "UNVERIFIED"
+      },
+      "evidence": null,
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    },
+    {
+      "platform": "linux",
+      "frontend": "Fcitx5-Rime on Cinnamon X11 and Xfce X11",
+      "os": "Linux Mint 22.3 Cinnamon and Xubuntu 26.04.1 LTS, disposable KVM desktops",
+      "architecture": "amd64",
+      "artifact": "xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb",
+      "checks": {
+        "clean_install": "PASS",
+        "context_ranker_neutrality": "PASS",
+        "decoder_fault_recovery": "PASS",
+        "flow_sentence_input": "PASS",
+        "frontend_controls": "PASS",
+        "joint_default": "PASS",
+        "learning_persistence": "PASS",
+        "legacy_reachability": "PASS",
+        "oov_reachability": "PASS",
+        "privacy": "PASS",
+        "rollback_and_uninstall": "PASS",
+        "schema_deployment": "PASS",
+        "trainer_lifecycle": "PASS",
+        "upgrade_from_v1": "PASS",
+        "upgrade_from_v2": "PASS"
+      },
+      "evidence": "docs/release-3.0.0/README.md and docs/release-3.0.0/linux.json on the main branch of jacek4yang/rime-xhup-flow. See the linked runs, sample identities, individual outcomes and cold-burst trace.",
+      "verified_at": "2026-12-21T16:15:48Z",
+      "runtime": "Mint Xed, Fcitx5 5.1.7, Fcitx5-Rime 5.1.4, librime 1.10.0, librime-lua git20230917, Lua 5.4.6 (learning paused). Xubuntu Mousepad, Fcitx5 5.1.19, Fcitx5-Rime 5.1.13, librime 1.16.1, librime-lua git20250707, Lua 5.4.8 (writes enabled).",
+      "tested_build": {
+        "version": "3.0.0",
+        "source_commit": "a319a46314af3dab92e8f636a81a98d415ce7051",
+        "build_manifest_sha256": "6d22f8418c0868d55fc12ab5622777bf9e02c3f738f28943ce656b2297f2e17a"
+      },
+      "exemptions": {}
+    },
+    {
+      "platform": "macos",
+      "frontend": "Squirrel (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "universal",
+      "artifact": "xhup-flow-rime-v3.0.0.zip",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "decoder_fault_recovery": "UNVERIFIED",
+        "flow_sentence_input": "UNVERIFIED",
+        "frontend_controls": "UNVERIFIED",
+        "joint_default": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "legacy_reachability": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "rollback_and_uninstall": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED",
+        "upgrade_from_v2": "UNVERIFIED"
+      },
+      "evidence": null,
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    },
+    {
+      "platform": "android",
+      "frontend": "Fcitx5-Rime (UNVERIFIED)",
+      "os": "UNVERIFIED",
+      "architecture": "arm64",
+      "artifact": "xhup-flow-rime-v3.0.0.zip",
+      "checks": {
+        "clean_install": "UNVERIFIED",
+        "context_ranker_neutrality": "UNVERIFIED",
+        "decoder_fault_recovery": "UNVERIFIED",
+        "flow_sentence_input": "UNVERIFIED",
+        "frontend_controls": "UNVERIFIED",
+        "joint_default": "UNVERIFIED",
+        "learning_persistence": "UNVERIFIED",
+        "legacy_reachability": "UNVERIFIED",
+        "oov_reachability": "UNVERIFIED",
+        "privacy": "UNVERIFIED",
+        "rollback_and_uninstall": "UNVERIFIED",
+        "schema_deployment": "UNVERIFIED",
+        "trainer_lifecycle": "UNVERIFIED",
+        "upgrade_from_v1": "UNVERIFIED",
+        "upgrade_from_v2": "UNVERIFIED"
+      },
+      "evidence": null,
+      "verified_at": null,
+      "runtime": null,
+      "tested_build": null,
+      "exemptions": {}
+    }
+  ]
+}
