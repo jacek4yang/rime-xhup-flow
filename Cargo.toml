@@ -22,7 +22,7 @@ serde_with = { path = "vendor/serde_with" }
 
 [workspace.package]
 edition = "2024"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 license = "LGPL-3.0-only"
 
 # Release profile:交付体积与运行时优化(§22 端到端部署优化)。

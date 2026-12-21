@@ -3670,7 +3670,7 @@ dependencies = [
 
 [[package]]
 name = "trainer"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 dependencies = [
  "glib",
  "regex",
@@ -4453,7 +4453,7 @@ dependencies = [
 
 [[package]]
 name = "xhup-analyzer"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4464,7 +4464,7 @@ dependencies = [
 
 [[package]]
 name = "xhup-cli"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 dependencies = [
  "clap",
  "rustix",
@@ -4477,18 +4477,18 @@ dependencies = [
 
 [[package]]
 name = "xhup-core"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 
 [[package]]
 name = "xhup-decoder"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 dependencies = [
  "xhup-core",
 ]
 
 [[package]]
 name = "xhup-generator"
-version = "3.0.0-rc.1"
+version = "3.0.0"
 dependencies = [
  "full_moon",
  "serde",

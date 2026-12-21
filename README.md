@@ -6,8 +6,7 @@
 
 ## Linux Mint 22.3 x86_64 快速安装
 
-1. 从 [GitHub Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
-   选择对应版本的 **`xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb`**。
+1. 下载 [XHUP Flow 3.0.0 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0/xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb)。
    核对 `SHA256SUMS.txt` 后双击，用系统软件包安装器确认依赖并授权。
 2. 从应用菜单打开 **XHUP Flow 输入法**。完成当前输入，再选择安装。
    仅首次切换到 Fcitx5 时，按向导提示注销后重新登录，等待向导自动完成验证。
@@ -17,7 +16,7 @@
 向导仅配置当前账户，保留其他方案、快捷键和学习词库。系统自带 Lua 插件若
 缺少限额学习接口，界面会显示“学习暂停”，仍可正常联合输入。
 [安装、升级与回滚](docs/install-guide.zh-CN.md)涵盖旧版开关迁移和异常恢复。
-其他 Rime 前端可用 **`xhup-flow-rime-v3.0.0-rc.1.zip`** 便携包。
+其他 Rime 前端可用 [3.0.0 通用 Rime ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0/xhup-flow-rime-v3.0.0.zip) 便携包。
 
 早期发布的经典方案「小鹤音形·全码优先」(`xhup_fullcode`,冻结维护)已随
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
@@ -25,7 +24,7 @@ v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 
 ## 发布验收范围
 
-当前源码版本为 **3.0.0-rc.1**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+当前源码版本为 **3.0.0**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
 中实际发布的附件才是可下载构建。3.0 不沿用任何旧版平台豁免。
 
 RC 不等于全平台成熟正式版。正式发布须在至少一个平台用当前版本的准确安装包通过全部十五项验收；
