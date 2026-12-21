@@ -1,12 +1,12 @@
-# XHUP Flow v3.0.0-rc.1 安装与迁移指南
+# XHUP Flow v3.0.0 安装与迁移指南
 
-> 本指南对应 v3.0.0-rc.1 发布附件；正式发布前下载地址可能尚不可用。
+> 本指南对应 [v3.0.0 发布附件](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
 > 请以 Release 中实际附件、SHA-256 和验收范围为准。
 
 ## Mint 22.3 x86_64 图形安装
 
 1. 打开 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)，
-   下载 **`xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb`** 和
+   下载 [xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0/xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb) 和
    `SHA256SUMS.txt`。在文件管理器中核对 SHA-256，或用第 2 节的校验方法。
 2. 双击 DEB，点「安装软件包」。系统会列出 Fcitx5、中州韵、Lua 等所需依赖。
    确认后按系统提示授权，缺少依赖时需能访问发行版软件源。
@@ -23,6 +23,10 @@ Mint 系统自带 Lua 插件可能显示「学习暂停」和 `bounded_api_unava
 如果一直没有中文候选或提示索引异常，请用软件包管理器修复
 `fcitx5-rime` 和 `librime-plugin-lua`，再运行「安装或修复」。
 切勿把其他方案的候选当成修复成功。
+
+**首次启动。** 在系统高负载下，部分 GTK 应用在 Rime 刚部署完时，
+若连续按 Esc、Ctrl+A、退格并立即输入，首键可能被前端重置（[#219](https://github.com/jacek4yang/rime-xhup-flow/issues/219)）。
+请等向导显示验证成功再输入。若候选消失，先重新输入首键，看到候选后再按空格。
 
 **升级与回滚。** 使用新 DEB 安装后再次打开向导。已有方案、热键、
 同步设置和词库会保留。安装器依据旧方案的开关名称迁移位置补丁，
@@ -46,19 +50,19 @@ Mint 系统自带 Lua 插件可能显示「学习暂停」和 `bounded_api_unava
 
 Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练记录和 Rime 的学习词库是两份独立数据。
 
-下载入口：[v3.0.0-rc.1 Release](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0-rc.1)。
+下载入口：[v3.0.0 Release](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
 在该页的 Assets 里选附件，不要把 GitHub 自动提供的 `Source code (zip)` 当作可直接部署的 Rime 包。
 
 | 用途 | 附件文件名 |
 | --- | --- |
-| Mint 22.3 x86_64 输入法安装器 | `xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb` |
-| 所有平台的 Rime 便携方案 | `xhup-flow-rime-v3.0.0-rc.1.zip` |
-| Android ARM64 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-android-arm64.apk` |
-| Android 多架构 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-android-universal.apk` |
-| Windows x64 Trainer，二选一 | `xhup-flow-trainer-v3.0.0-rc.1-windows-x64-setup.exe` 或 `xhup-flow-trainer-v3.0.0-rc.1-windows-x64.msi` |
-| macOS 通用 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-macos-universal.dmg` |
-| Debian/Ubuntu x64 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-linux-amd64.deb` |
-| Fedora/RPM x64 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-linux-x86_64.rpm` |
+| Mint 22.3 x86_64 输入法安装器 | `xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb` |
+| 所有平台的 Rime 便携方案 | `xhup-flow-rime-v3.0.0.zip` |
+| Android ARM64 Trainer | `xhup-flow-trainer-v3.0.0-android-arm64.apk` |
+| Android 多架构 Trainer | `xhup-flow-trainer-v3.0.0-android-universal.apk` |
+| Windows x64 Trainer，二选一 | `xhup-flow-trainer-v3.0.0-windows-x64-setup.exe` 或 `xhup-flow-trainer-v3.0.0-windows-x64.msi` |
+| macOS 通用 Trainer | `xhup-flow-trainer-v3.0.0-macos-universal.dmg` |
+| Debian/Ubuntu x64 Trainer | `xhup-flow-trainer-v3.0.0-linux-amd64.deb` |
+| Fedora/RPM x64 Trainer | `xhup-flow-trainer-v3.0.0-linux-x86_64.rpm` |
 
 同时下载 `SHA256SUMS.txt`。版本、标签和文件名应相符。正式版独立构建并重新验收。
 
@@ -70,13 +74,13 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 
 ### Windows：PowerShell
 
-打开普通 PowerShell，按块复制。这里使用 `$HOME\Downloads\XHUP-v3.0.0-rc.1`，不需要管理员权限。
+打开普通 PowerShell，按块复制。这里使用 `$HOME\Downloads\XHUP-v3.0.0`，不需要管理员权限。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$AssetVersion = '3.0.0-rc.1'
-$Base = 'https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0-rc.1'
-$Work = Join-Path $HOME 'Downloads\XHUP-v3.0.0-rc.1'
+$AssetVersion = '3.0.0'
+$Base = 'https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0'
+$Work = Join-Path $HOME 'Downloads\XHUP-v3.0.0'
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 Set-Location $Work
 Invoke-WebRequest "$Base/SHA256SUMS.txt" -OutFile 'SHA256SUMS.txt'
@@ -101,10 +105,10 @@ Get-XhupAsset $RimeZip
 ### macOS / Linux：终端
 
 ```sh
-ASSET_VERSION='3.0.0-rc.1'
-BASE='https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0-rc.1'
-mkdir -p "$HOME/Downloads/XHUP-v3.0.0-rc.1"
-cd "$HOME/Downloads/XHUP-v3.0.0-rc.1" || exit
+ASSET_VERSION='3.0.0'
+BASE='https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0'
+mkdir -p "$HOME/Downloads/XHUP-v3.0.0"
+cd "$HOME/Downloads/XHUP-v3.0.0" || exit
 curl -fL --retry 3 "$BASE/SHA256SUMS.txt" -o SHA256SUMS.txt || exit 1
 
 download_xhup() (

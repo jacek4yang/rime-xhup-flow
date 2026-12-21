@@ -76,21 +76,24 @@ def main() -> None:
         assert f'#@/tick\t{old_tick + expected}' in lines, f'{label}: native tick reset or duplicate learning'
         assert '#@/db_name\txhup_flow_user' in lines, f'{label}: persistent identity changed'
 
-    def save_snapshot(user: Path) -> Path:
-        # Export to an explicit path: `rime_dict_manager -b` writes into
-        # sync/<machine>/ on newer librime releases instead of the working
-        # directory, and -e output is exactly the format `-r` accepts.
-        # The product CLI always writes its canonical snapshot filename
-        # (its import validates that exact name), so stage it in the output
-        # directory under that name via --output-dir.
+    def save_snapshot(user: Path, label: str) -> Path:
+        # Native restore consumes a backup (-b). A plain -e list has text
+        # and code in the opposite order and lacks the probability state.
+        # Preserve each export separately so after cannot overwrite before.
+        directory = output / label
+        directory.mkdir()
+        snapshot = directory / 'xhup_flow_user.userdb.txt'
         if args.cli:
-            snapshot = output / 'xhup_flow_user.userdb.txt'
             command = [str(args.cli.resolve()), 'learning', 'export',
-                       '--user-data-dir', str(user), '--output-dir', str(output)]
+                       '--user-data-dir', str(user), '--output-dir', str(directory)]
         else:
-            snapshot = output / f'{user.name}-snapshot.tsv'
-            command = ['rime_dict_manager', '-e', 'xhup_flow_user', str(snapshot)]
+            command = ['rime_dict_manager', '-b', 'xhup_flow_user']
         subprocess.run(command, cwd=user, check=True, stdout=subprocess.DEVNULL)
+        if not args.cli:
+            # The generated sync subdirectory depends on the deployment.
+            saved, = user.rglob(snapshot.name)
+            shutil.copyfile(saved, snapshot)
+        assert snapshot.is_file() and snapshot.stat().st_size
         return snapshot
 
     typing = prepare('typing', False)
@@ -149,12 +152,12 @@ def main() -> None:
     assert len(learned) == 1 and learned[0][2] == '1', 'selected compound was not learned exactly once'
     run(encoded, 'encoded-legacy', '--recall')
     run(encoded, 'encoded-joint', '--recall-joint')
-    backup = save_snapshot(encoded)
+    backup = save_snapshot(encoded, 'before-restore')
     restored = prepare('encoded-restored', True)
     restore_command = ([str(args.cli.resolve()), 'learning', 'import', '--user-data-dir', str(restored),
                         '--snapshot', str(backup)] if args.cli else ['rime_dict_manager', '-r', str(backup)])
     subprocess.run(restore_command, cwd=restored, check=True, stdout=subprocess.DEVNULL)
-    restored_backup = save_snapshot(restored)
+    restored_backup = save_snapshot(restored, 'after-restore')
     def state(path: Path):
         lines = path.read_text().splitlines()
         tick = next(int(line.split('\t')[1]) for line in lines if line.startswith('#@/tick\t'))
@@ -162,27 +165,14 @@ def main() -> None:
         for line in lines:
             if not line or line.startswith('#'):
                 continue
-            first, second, values = line.split('\t')
-            # Modern librime exports text-first; the shipped legacy fixture
-            # predates that and is code-first. Distinguish by CJK presence.
-            if any(ord(character) > 0x2E80 for character in first):
-                text, code = first, second
-            else:
-                code, text = first, second
-            fields = {}
-            for item in values.split():
-                if '=' in item:
-                    key, _, value = item.partition('=')
-                    fields[key] = value
-                else:
-                    # Bare commit count: newer librime userdb exports render
-                    # packed values without the legacy c=/d=/t= triple.
-                    fields.setdefault('c', item)
+            code, text, values = line.split('\t')
+            assert (code, text) not in records, 'duplicate native backup key'
+            fields = dict(item.split('=', 1) for item in values.split())
+            assert {'c', 'd', 't'} <= fields.keys(), 'incomplete native backup'
             # UserDbMerger normalizes d/t to the snapshot clock using formula_d.
             # Compare effective probability state, not its equivalent timestamp.
             commits = int(fields['c'])
-            decayed = (float(fields['d']) * math.exp((int(fields['t']) - tick) / 200)
-                       if 'd' in fields and 't' in fields else 0.0)
+            decayed = float(fields['d']) * math.exp((int(fields['t']) - tick) / 200)
             records[code, text] = (commits, decayed)
         return tick, records
     before_tick, before = state(backup)
@@ -198,7 +188,7 @@ def main() -> None:
         # Native UserDbValue::Pack uses six significant decimal digits.
         assert math.isclose(after[key][1], probability, rel_tol=6e-6), f'restore changed probability: {key!r}'
     run(restored, 'encoded-restored', '--recall-joint')
-    final_tick, final = state(save_snapshot(restored))
+    final_tick, final = state(save_snapshot(restored, 'after-recall'))
     assert final_tick == before_tick + 1, 'restored annotated selection did not learn exactly once'
     assert sum(value[0] for (_, text), value in final.items() if text == '你好你好去') == 4, \
         'restored annotated candidate lost its native learning identity'
