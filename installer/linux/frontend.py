@@ -14,7 +14,8 @@ CONTROLLER = "org.fcitx.Fcitx.Controller1"
 
 
 class Controller:
-    def __init__(self):
+    def __init__(self, focus=None):
+        self.focus = focus
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         self.restart = False
         self.login = False
@@ -191,9 +192,26 @@ class Controller:
         self.update(meta.get("group"), False)
         if not meta.get("installed") or self.login or not self.running():
             return
-        self.call("SetCurrentIM", "(s)", "rime")
-        self.call("Activate")
-        self.wait(lambda: self.call("CurrentInputMethod")[0] == "rime")
+        if self.focus:
+            GLib.idle_add(self.focus)
+        group = self.call("CurrentInputMethodGroup")[0]
+
+        def activate():
+            # State 0 means the desktop currently has no focused input
+            # context. A foreground application can take focus during setup.
+            # In that case verify the saved method in this exact group.
+            self.call("SetCurrentIM", "(s)", "rime")
+            self.call("Activate")
+            if self.call("CurrentInputMethod")[0] == "rime":
+                return True
+            if self.call("State")[0] == 0:
+                saved = self.call("FullInputMethodGroupInfo", "(s)", group)
+                return saved[1] == "rime" and any(
+                    item[0] == "rime" for item in saved[4]
+                )
+            return False
+
+        self.wait(activate)
 
     def restore(self, tx):
         self.start()
