@@ -1,0 +1,125 @@
+{
+  "cases": 11775,
+  "causes": {
+    "after": {
+      "gsdsimp/phonetic": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 6724,
+        "top1": {
+          "exact": 2967,
+          "lost_segmentation": 913,
+          "poor_ranking": 2291,
+          "pruning": 3520
+        }
+      },
+      "hk/phonetic": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 531,
+        "top1": {
+          "exact": 503,
+          "lost_segmentation": 36,
+          "poor_ranking": 275,
+          "pruning": 220
+        }
+      },
+      "pud/alternating": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 77,
+        "top1": {
+          "exact": 273,
+          "lost_segmentation": 4,
+          "poor_ranking": 56,
+          "pruning": 17
+        }
+      },
+      "pud/full": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 26,
+        "top1": {
+          "exact": 324,
+          "poor_ranking": 22,
+          "pruning": 4
+        }
+      },
+      "pud/shortest": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 146,
+        "top1": {
+          "exact": 204,
+          "lost_segmentation": 14,
+          "poor_ranking": 107,
+          "pruning": 25
+        }
+      }
+    },
+    "before": {
+      "gsdsimp/phonetic": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 6835,
+        "top1": {
+          "exact": 2856,
+          "lost_segmentation": 913,
+          "poor_ranking": 2414,
+          "pruning": 3508
+        }
+      },
+      "hk/phonetic": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 546,
+        "top1": {
+          "exact": 488,
+          "lost_segmentation": 36,
+          "poor_ranking": 291,
+          "pruning": 219
+        }
+      },
+      "pud/alternating": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 83,
+        "top1": {
+          "exact": 267,
+          "lost_segmentation": 4,
+          "poor_ranking": 54,
+          "pruning": 25
+        }
+      },
+      "pud/full": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 29,
+        "top1": {
+          "exact": 321,
+          "poor_ranking": 23,
+          "pruning": 6
+        }
+      },
+      "pud/shortest": {
+        "space_no_commit": 0,
+        "space_not_drained": 0,
+        "space_wrong": 159,
+        "top1": {
+          "exact": 191,
+          "lost_segmentation": 14,
+          "poor_ranking": 118,
+          "pruning": 27
+        }
+      }
+    }
+  },
+  "failed_margins": [],
+  "net_loss_limits": {
+    "deep": 0.01,
+    "page": 0.01,
+    "space": 0.01,
+    "top1": 0.01,
+    "top3": 0.01
+  }
+}

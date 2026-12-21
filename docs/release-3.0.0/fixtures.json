@@ -1,0 +1,54 @@
+{
+  "after": {
+    "budgets_sha256": "bd9e78d8aee31a1ea602c4e38115cce757dc505534e71ebda2856fd14a18c1a6",
+    "fixtures": {
+      "gsdsimp": "c7b9658efc954423da2f88f378b43af1ecaa612da45a2139a1aa00dc5cc67ed3",
+      "hk": "c18497500675414f8cc5e140e5cb03f5ac8d7de1fd711334dbcdfb63754e70d2",
+      "pud": "15455d2d9bdf33aa6a8f4ebacbd96b502fdf90449167f89a821d6b7e054fcc57"
+    },
+    "results_sha256": "ccc9ad1f6afd3fde1be828c928fd3d90cbe03cc809d7d66203b3e7439211fbf9",
+    "runtime": {
+      "historical": false,
+      "lexical_bodies": {
+        "alias_projection": "a25d7b6356e3b5950c81493c4ebfc1698f92bf0adc8a29a06dc86e6d8f7fe348",
+        "chars": "5d22e3d8852f8556f875fd2f3d7344ae7c92095d9a1c8e39786afe3a6505d260",
+        "fixed_first_shortcuts": "bbe9da2677cdfbb227c20f25d1c5137a06a94b0c511b09647611e75b165c8d85",
+        "flow": "f64f62b13bfaf1d71974c4797db714301d86e71ab6d356763edede22fa761111",
+        "shortcuts": "bc57cf91f9836af4765317014482f82603bb5a5e18b7bdec41304cb395a822fd",
+        "word_shortcuts": "e2766ce4fc01ba76b972a910e44498ff7da6cf4d3c2b9f2d12835d01665809aa",
+        "words": "eb54bf2546f19691f5c582c7517856976435f568b601e0c470aa21a4dbb982f6"
+      },
+      "librime": "1.16.1",
+      "plugin_sha256": "b6bbf0c499da589ccb0ed8f0ad6f692dd12eb2f12541c125dcaf2767d95027f2",
+      "runtime_manifest": "a1aba9a1163fcac1d2fd274251be6a05ad54a9535d4c3699f145ecf9a6ba6765",
+      "version": "3.0.0"
+    },
+    "workers": 10
+  },
+  "before": {
+    "budgets_sha256": "bd9e78d8aee31a1ea602c4e38115cce757dc505534e71ebda2856fd14a18c1a6",
+    "fixtures": {
+      "gsdsimp": "c7b9658efc954423da2f88f378b43af1ecaa612da45a2139a1aa00dc5cc67ed3",
+      "hk": "c18497500675414f8cc5e140e5cb03f5ac8d7de1fd711334dbcdfb63754e70d2",
+      "pud": "15455d2d9bdf33aa6a8f4ebacbd96b502fdf90449167f89a821d6b7e054fcc57"
+    },
+    "results_sha256": "cfc811eb58a6d0881846a4470a845fac0a731155603500d95ef9f8c1f2d6b688",
+    "runtime": {
+      "historical": true,
+      "lexical_bodies": {
+        "alias_projection": "a25d7b6356e3b5950c81493c4ebfc1698f92bf0adc8a29a06dc86e6d8f7fe348",
+        "chars": "5d22e3d8852f8556f875fd2f3d7344ae7c92095d9a1c8e39786afe3a6505d260",
+        "fixed_first_shortcuts": "bbe9da2677cdfbb227c20f25d1c5137a06a94b0c511b09647611e75b165c8d85",
+        "flow": "f64f62b13bfaf1d71974c4797db714301d86e71ab6d356763edede22fa761111",
+        "shortcuts": "bc57cf91f9836af4765317014482f82603bb5a5e18b7bdec41304cb395a822fd",
+        "word_shortcuts": "e2766ce4fc01ba76b972a910e44498ff7da6cf4d3c2b9f2d12835d01665809aa",
+        "words": "eb54bf2546f19691f5c582c7517856976435f568b601e0c470aa21a4dbb982f6"
+      },
+      "librime": "1.16.1",
+      "plugin_sha256": "b6bbf0c499da589ccb0ed8f0ad6f692dd12eb2f12541c125dcaf2767d95027f2",
+      "runtime_manifest": "477114bb22aa355e06677cbbb4dfe31b7cf6443e966dbde3a1dcdb570ab4d64f",
+      "version": "2.1.0"
+    },
+    "workers": 6
+  }
+}

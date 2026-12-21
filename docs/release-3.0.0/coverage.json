@@ -1,0 +1,22 @@
+{
+  "joint": {
+    "changed": {
+      "clean": 3282,
+      "learned": 3285,
+      "selected": 0
+    },
+    "mappings": 197719,
+    "protected": 2959,
+    "rank_changes_sha256": "8f4ab64e88a898e10cae72541f1de4ff02ececd745dee25ff31562455ca00462"
+  },
+  "partitions_completed": 16,
+  "plan_sha256": "2c5ca9eaad7ad65f96d9de6c0429e3a722ba175daecc48c9357985771a15b0b5",
+  "revision": "a319a46314af3dab92e8f636a81a98d415ce7051",
+  "rows": {
+    "extended": 1301434,
+    "open": 1000,
+    "static": 141138
+  },
+  "run": "50834195299.1",
+  "version": 2
+}

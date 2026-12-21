@@ -1,0 +1,11 @@
+pr_revision_or_module	description	pairs	rounds	events_per_side	differences	before_p50_ms	before_p95_ms	before_p99_ms	before_startup_ms	before_rss_kib	after_p50_ms	after_p95_ms	after_p99_ms	after_startup_ms	after_rss_kib
+c48c8df	Defer short spans and reuse boundary hits	2	1	792	0	26.342	51.04	55.918	134.772	58878	19.103	40.286	45.87	146.654	57442
+3733535	Defer read-only projections and retain native callback lifetime	2	1	792	0	27.708	52.2	60.115	142.965	57416	26.065	56.402	62.843	61.109	57472
+0d5aaa6	Defer alias and reverse maps	2	1	792	0	33.217	86.544	131.607	181.441	57428	29.065	89.577	116.356	124.639	57534
+4960943	Revalidate and reuse settled prefixes	4	2	3168	0	27.089	59.05	77.474	92.41	57948	21.88	50.179	61.708	76.856	58468
+8b61468	Page sound-prefix rows	4	3	4752	0	3.312	9.078	10.845	34.598	58490	3.433	8.999	10.675	34.374	58072
+0e832f5	Reuse immutable homophone rows within a decision	4	3	4752	0	3.52	9.408	10.906	33.272	58048	3.547	9.368	10.979	33.06	58078
+sha256:17bf6d26c60048888238fcb4daae1831f00a525e248bc72af4f88d0103772500	Interim joint_decoder.lua with prefix edge reuse	4	3	4752	0	3.457	9.148	10.82	35.588	58052	2.672	8.306	10.535	34.58	58042
+94b9d24	Reuse prefix edges with unchanged probe charges	4	3	4752	0	2.682	8.395	11.043	35.365	58076	2.49	3.902	5.312	35.349	56306
+9848621	Defer unrequested phrase objects	4	3	4752	0	2.445	3.822	5.064	34.116	56508	2.38	3.744	4.728	33.052	56348
+33701fd	Balance sound-prefix page sizes	4	3	4752	0	2.403	3.694	4.345	34.552	56244	2.417	3.686	4.429	35.154	54746

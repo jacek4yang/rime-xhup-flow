@@ -1,0 +1,494 @@
+{
+  "control": {
+    "acceptance_failures": [
+      "FAIL no fresh joint result at key 1 of q",
+      "FAIL no fresh joint result at key 1 of jqu",
+      "FAIL no fresh joint result at key 1 of jbzqu",
+      "FAIL no fresh joint result at key 1 of nihcnzqu",
+      "FAIL no fresh joint result at key 1 of nihcnznihcnzqu",
+      "FAIL no fresh joint result at key 1 of nihcvegeuurufawojtdesuduhduikeyi",
+      "FAIL no fresh joint result at key 1 of dnirx",
+      "FAIL no fresh joint result at key 1 of nirxjqu",
+      "FAIL no fresh joint result at key 1 of jqunihc"
+    ],
+    "artifact": "4e0ad3109092cb2362cfbb50e184f7fe2974caa810d3a657b96cc056f2e69a68",
+    "dnirx": [
+      "v2.1.0 joint=0 genuine=sentence span=0..5 first=\u6389\u821b",
+      "v2.1.0 joint=1 genuine=phrase span=0..5 first=\u7684\u4f60"
+    ],
+    "source": "25ccb5cc422356f51c1826c0c729a989f8336d43",
+    "tag": "xhup-flow-v2.1.0"
+  },
+  "rc": {
+    "checks": {
+      "installed_preflight": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d",
+      "installer": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d",
+      "portable": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d"
+    },
+    "ci_probe": {
+      "decisions": [
+        {
+          "keys": "q",
+          "origin": "exact",
+          "queries": 1,
+          "span": 1
+        },
+        {
+          "keys": "jqu",
+          "origin": "exact",
+          "queries": 3,
+          "span": 3
+        },
+        {
+          "keys": "jbzqu",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nihcnzqu",
+          "origin": "lattice",
+          "queries": 8,
+          "span": 8
+        },
+        {
+          "keys": "nihcnznihcnzqu",
+          "origin": "lattice",
+          "queries": 14,
+          "span": 14
+        },
+        {
+          "keys": "nihcvegeuurufawojtdesuduhduikeyi",
+          "origin": "lattice",
+          "queries": 32,
+          "span": 32
+        },
+        {
+          "keys": "dnirx",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nirxjqu",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        },
+        {
+          "keys": "jqunihc",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        }
+      ],
+      "learning": [
+        "bounded_api_unavailable"
+      ],
+      "sha256": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d"
+    },
+    "host_probe": {
+      "decisions": [
+        {
+          "keys": "q",
+          "origin": "exact",
+          "queries": 1,
+          "span": 1
+        },
+        {
+          "keys": "jqu",
+          "origin": "exact",
+          "queries": 3,
+          "span": 3
+        },
+        {
+          "keys": "jbzqu",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nihcnzqu",
+          "origin": "lattice",
+          "queries": 8,
+          "span": 8
+        },
+        {
+          "keys": "nihcnznihcnzqu",
+          "origin": "lattice",
+          "queries": 14,
+          "span": 14
+        },
+        {
+          "keys": "nihcvegeuurufawojtdesuduhduikeyi",
+          "origin": "lattice",
+          "queries": 32,
+          "span": 32
+        },
+        {
+          "keys": "dnirx",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nirxjqu",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        },
+        {
+          "keys": "jqunihc",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        }
+      ],
+      "learning": [
+        "ready"
+      ],
+      "sha256": "2122355b2f144824520a7e5bb641de340149a92d9fd2f7ca3f2dd81c2f686644"
+    },
+    "rejections": {
+      "initialization": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "1907eb2758f843446ddf10d1fc473367be88610ef9ab69c5ab837ac81673250a"
+      },
+      "model": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "1907eb2758f843446ddf10d1fc473367be88610ef9ab69c5ab837ac81673250a"
+      },
+      "page": {
+        "failed_at": {
+          "dnirx": 3,
+          "jbzqu": 3,
+          "jqu": 3,
+          "jqunihc": 3,
+          "nihcnznihcnzqu": 3,
+          "nihcnzqu": 3,
+          "nihcvegeuurufawojtdesuduhduikeyi": 3,
+          "nirxjqu": 3
+        },
+        "sha256": "1d0c301a8211347bef667fd46cb2116ee3596e83672bea0b568f5dceed79adcf"
+      },
+      "prefixes": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "1907eb2758f843446ddf10d1fc473367be88610ef9ab69c5ab837ac81673250a"
+      },
+      "projection": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "b4f03634543dd6ff0ac3a02fbf1ca5d4f0451a860fecb393c6af287a8dc3aa13"
+      },
+      "query": {
+        "failed_at": {
+          "dnirx": 2,
+          "jbzqu": 2,
+          "jqu": 2,
+          "jqunihc": 2,
+          "nihcnznihcnzqu": 2,
+          "nihcnzqu": 2,
+          "nihcvegeuurufawojtdesuduhduikeyi": 2,
+          "nirxjqu": 2
+        },
+        "sha256": "0a2fea7d8d8dc53fbb6907ac6c1d1d12cf1de12fbf92ba4dba3df52b1457698e"
+      },
+      "stale-decision": {
+        "failed_at": {
+          "dnirx": 2,
+          "jbzqu": 2,
+          "jqu": 2,
+          "jqunihc": 2,
+          "nihcnznihcnzqu": 2,
+          "nihcnzqu": 2,
+          "nihcvegeuurufawojtdesuduhduikeyi": 2,
+          "nirxjqu": 2
+        },
+        "sha256": "0a2fea7d8d8dc53fbb6907ac6c1d1d12cf1de12fbf92ba4dba3df52b1457698e"
+      }
+    },
+    "revision": "56d1b77fd48fd02536040596293be087847d88b6",
+    "runtime_files": 88,
+    "runtime_manifest": "992186a9047a33749623d2b010b0b9549bd8282672ad196f31161c1b1cd18898",
+    "sha256": {
+      "xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb": "4316a702c104cb576fffe764bf4dc95063b6403ca2c456a7dded75d3599f3205",
+      "xhup-flow-rime-v3.0.0-rc.1.zip": "9019a0a501028fca4ec229b3b45445bc9fee41f5ba65e9c7cdca8cd702b421f4"
+    },
+    "version": "3.0.0-rc.1"
+  },
+  "stable": {
+    "checks": {
+      "installed_preflight": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d",
+      "installer": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d",
+      "portable": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d"
+    },
+    "ci_probe": {
+      "decisions": [
+        {
+          "keys": "q",
+          "origin": "exact",
+          "queries": 1,
+          "span": 1
+        },
+        {
+          "keys": "jqu",
+          "origin": "exact",
+          "queries": 3,
+          "span": 3
+        },
+        {
+          "keys": "jbzqu",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nihcnzqu",
+          "origin": "lattice",
+          "queries": 8,
+          "span": 8
+        },
+        {
+          "keys": "nihcnznihcnzqu",
+          "origin": "lattice",
+          "queries": 14,
+          "span": 14
+        },
+        {
+          "keys": "nihcvegeuurufawojtdesuduhduikeyi",
+          "origin": "lattice",
+          "queries": 32,
+          "span": 32
+        },
+        {
+          "keys": "dnirx",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nirxjqu",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        },
+        {
+          "keys": "jqunihc",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        }
+      ],
+      "learning": [
+        "bounded_api_unavailable"
+      ],
+      "sha256": "f4a03738d4444b1dab287d9879722a46e699f88976ed3a29c9adb140e5bbd18d"
+    },
+    "host_probe": {
+      "decisions": [
+        {
+          "keys": "q",
+          "origin": "exact",
+          "queries": 1,
+          "span": 1
+        },
+        {
+          "keys": "jqu",
+          "origin": "exact",
+          "queries": 3,
+          "span": 3
+        },
+        {
+          "keys": "jbzqu",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nihcnzqu",
+          "origin": "lattice",
+          "queries": 8,
+          "span": 8
+        },
+        {
+          "keys": "nihcnznihcnzqu",
+          "origin": "lattice",
+          "queries": 14,
+          "span": 14
+        },
+        {
+          "keys": "nihcvegeuurufawojtdesuduhduikeyi",
+          "origin": "lattice",
+          "queries": 32,
+          "span": 32
+        },
+        {
+          "keys": "dnirx",
+          "origin": "lattice",
+          "queries": 5,
+          "span": 5
+        },
+        {
+          "keys": "nirxjqu",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        },
+        {
+          "keys": "jqunihc",
+          "origin": "lattice",
+          "queries": 7,
+          "span": 7
+        }
+      ],
+      "learning": [
+        "ready"
+      ],
+      "sha256": "2122355b2f144824520a7e5bb641de340149a92d9fd2f7ca3f2dd81c2f686644"
+    },
+    "rejections": {
+      "initialization": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "1907eb2758f843446ddf10d1fc473367be88610ef9ab69c5ab837ac81673250a"
+      },
+      "model": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "1907eb2758f843446ddf10d1fc473367be88610ef9ab69c5ab837ac81673250a"
+      },
+      "page": {
+        "failed_at": {
+          "dnirx": 3,
+          "jbzqu": 3,
+          "jqu": 3,
+          "jqunihc": 3,
+          "nihcnznihcnzqu": 3,
+          "nihcnzqu": 3,
+          "nihcvegeuurufawojtdesuduhduikeyi": 3,
+          "nirxjqu": 3
+        },
+        "sha256": "1d0c301a8211347bef667fd46cb2116ee3596e83672bea0b568f5dceed79adcf"
+      },
+      "prefixes": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "1907eb2758f843446ddf10d1fc473367be88610ef9ab69c5ab837ac81673250a"
+      },
+      "projection": {
+        "failed_at": {
+          "dnirx": 1,
+          "jbzqu": 1,
+          "jqu": 1,
+          "jqunihc": 1,
+          "nihcnznihcnzqu": 1,
+          "nihcnzqu": 1,
+          "nihcvegeuurufawojtdesuduhduikeyi": 1,
+          "nirxjqu": 1,
+          "q": 1
+        },
+        "sha256": "d4f10a11c8b2c86026e27cda5f1d6f62d23961b2314d596208661f1b3dd68419"
+      },
+      "query": {
+        "failed_at": {
+          "dnirx": 2,
+          "jbzqu": 2,
+          "jqu": 2,
+          "jqunihc": 2,
+          "nihcnznihcnzqu": 2,
+          "nihcnzqu": 2,
+          "nihcvegeuurufawojtdesuduhduikeyi": 2,
+          "nirxjqu": 2
+        },
+        "sha256": "0a2fea7d8d8dc53fbb6907ac6c1d1d12cf1de12fbf92ba4dba3df52b1457698e"
+      },
+      "stale-decision": {
+        "failed_at": {
+          "dnirx": 2,
+          "jbzqu": 2,
+          "jqu": 2,
+          "jqunihc": 2,
+          "nihcnznihcnzqu": 2,
+          "nihcnzqu": 2,
+          "nihcvegeuurufawojtdesuduhduikeyi": 2,
+          "nirxjqu": 2
+        },
+        "sha256": "0a2fea7d8d8dc53fbb6907ac6c1d1d12cf1de12fbf92ba4dba3df52b1457698e"
+      }
+    },
+    "revision": "a319a46314af3dab92e8f636a81a98d415ce7051",
+    "runtime_files": 88,
+    "runtime_manifest": "a1aba9a1163fcac1d2fd274251be6a05ad54a9535d4c3699f145ecf9a6ba6765",
+    "sha256": {
+      "xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb": "605400ba77f85120b711c0d9318a15375bce52b095a4f78b387855cbe1f9d3ae",
+      "xhup-flow-rime-v3.0.0.zip": "d3a171aa1366d2476d6700bc6f228a2b3338043d8f1f4dc93b0becd6a02d3582"
+    },
+    "version": "3.0.0"
+  }
+}

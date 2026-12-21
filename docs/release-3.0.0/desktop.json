@@ -1,0 +1,125 @@
+{
+  "checks": [
+    "PASS q queries=1 origin=exact span=1",
+    "PASS jqu queries=3 origin=exact span=3",
+    "PASS jbzqu queries=5 origin=lattice span=5",
+    "PASS nihcnzqu queries=8 origin=lattice span=8",
+    "PASS nihcnznihcnzqu queries=14 origin=lattice span=14",
+    "PASS nihcvegeuurufawojtdesuduhduikeyi queries=32 origin=lattice span=32",
+    "PASS dnirx queries=5 origin=lattice span=5",
+    "PASS nirxjqu queries=7 origin=lattice span=7",
+    "PASS jqunihc queries=7 origin=lattice span=7",
+    "PASS shipping probe rejected query",
+    "PASS shipping probe rejected stale-decision",
+    "PASS shipping probe rejected initialization",
+    "PASS shipping probe rejected projection",
+    "PASS shipping probe rejected model",
+    "PASS shipping probe rejected prefixes",
+    "PASS shipping probe rejected page",
+    "RESULT session evidence checks=130 failures=0"
+  ],
+  "external_corpus": "SOURCE_EXTERNAL_OBSERVATION cases=1050 reachable=986 checks=13337 failures=0",
+  "gtk": {
+    "cases": [
+      {
+        "capture_sha256": "e03c19205a0f23cf0dcc4476628dd693be66fc4160b9aae680e063e9b5e7ba29",
+        "committed": "\u53bb",
+        "expected": "\u53bb",
+        "keys": "q",
+        "preedit_before_selection": "q",
+        "remaining_preedit": "",
+        "result": "PASS"
+      },
+      {
+        "capture_sha256": "5a3002743f01a55bcb07ccea99237b3a98b87b35f54c7e85953453361fbe909c",
+        "committed": "\u5c31\u662f",
+        "expected": "\u5c31\u662f",
+        "keys": "jqu",
+        "preedit_before_selection": "jqu",
+        "remaining_preedit": "",
+        "result": "PASS"
+      },
+      {
+        "capture_sha256": "71d7eee59afcadbbd6891bd317c36cdc49d30d9d5ba5e268f95d1fbe38c90f41",
+        "committed": "\u8fdb\u53bb",
+        "expected": "\u8fdb\u53bb",
+        "keys": "jbzqu",
+        "preedit_before_selection": "jbz qu",
+        "remaining_preedit": "",
+        "result": "PASS"
+      },
+      {
+        "capture_sha256": "c32cdd72a2c96b1ce46a87f8a9e8c13ab1c4c0dbd7d88c5a24c4431c6dd45054",
+        "committed": "\u4f60\u597d\u53bb",
+        "expected": "\u4f60\u597d\u53bb",
+        "keys": "nihcnzqu",
+        "preedit_before_selection": "ni hcnz qu",
+        "remaining_preedit": "",
+        "result": "PASS"
+      },
+      {
+        "capture_sha256": "e9edf37eeaa7abd3df1f96d1fdea7410c96caace3312b8b0b3005e72ef17402a",
+        "committed": "\u4f60\u597d\u4f60\u597d\u53bb",
+        "expected": "\u4f60\u597d\u4f60\u597d\u53bb",
+        "keys": "nihcnznihcnzqu",
+        "preedit_before_selection": "ni hcnz ni hcnz qu",
+        "remaining_preedit": "",
+        "result": "PASS"
+      },
+      {
+        "capture_sha256": "ec324e81dbb86a55e6fefda6214f0aa636ec876f45796f7939aab31aecadb9fc",
+        "committed": "\u4f60\u597d\u8fd9\u4e2a\u8f93\u5165\u6cd5\u6211\u89c9\u5f97\u901f\u5ea6\u8fd8\u662f\u53ef\u4ee5",
+        "expected": "\u4f60\u597d\u8fd9\u4e2a\u8f93\u5165\u6cd5\u6211\u89c9\u5f97\u901f\u5ea6\u8fd8\u662f\u53ef\u4ee5",
+        "keys": "nihcvegeuurufawojtdesuduhduikeyi",
+        "preedit_before_selection": "nihc vege uurufa wojtde sudu hduikeyi",
+        "remaining_preedit": "",
+        "result": "PASS"
+      }
+    ],
+    "result": "PASS",
+    "scope": "Linux GTK/Fcitx X11 smoke only"
+  },
+  "mint_versions": {
+    "Fcitx5": "5.1.7-1build3",
+    "Fcitx5-Rime": "5.1.4-2build2",
+    "librime": "1.10.0+dfsg1-2build2",
+    "librime-plugin-lua": "1.10.0+dfsg1~git20230917-2build2",
+    "lua": "5.4.6-3build2"
+  },
+  "original_record_export_sha256": {
+    "v1": "a23811eea33709ea4843c599eccb4ef2d6e5bb6541e989cc1adbf16e4f10d629",
+    "v2": "638cd19f9bf8d8d302a65d06f91f8a92f6841d9576586167f6c88d93b8d66959"
+  },
+  "profiles": [
+    "fresh",
+    "v1",
+    "v2"
+  ],
+  "source": "a319a46314af3dab92e8f636a81a98d415ce7051",
+  "trainer_export_sha256": "37afa4221d290b366fd1b124d14bb616d39f515598931633528191b81c1395c5",
+  "xed": {
+    "additional_edits": [
+      "\u9c91",
+      "\u5f52\u7ea6",
+      "\u89c4\u7ea6",
+      "\u4f60\u597d\u8fd9\u4e2a\u8f93\u5165\u6cd5\u6211\u89c9\u5f97\u901f\u5ea6\u8fd8\u662f\u53ef\u4ee5\u7684",
+      "\u5c31\u662f\u4f60\u597d\u7684"
+    ],
+    "first_install_and_again_after_restart": [
+      "\u53bb",
+      "\u5c31\u662f",
+      "\u8fdb\u53bb",
+      "\u4f60\u597d\u53bb",
+      "\u4f60\u597d\u4f60\u597d\u53bb",
+      "\u4f60\u597d\u8fd9\u4e2a\u8f93\u5165\u6cd5\u6211\u89c9\u5f97\u901f\u5ea6\u8fd8\u662f\u53ef\u4ee5",
+      "\u7684\u4f60",
+      "\u4f60\u5c31\u662f",
+      "\u5c31\u662f\u4f60\u597d",
+      "\u89c4\u7ea6",
+      "\u8fdb\u53bb",
+      "\u5c31\u662f\u4f60\u597d",
+      "\u5c31\u662f\u4f60\u597d\u7684"
+    ],
+    "switch": "xhup\u5c31\u662f\u4f60\u597d\uff0c"
+  }
+}
