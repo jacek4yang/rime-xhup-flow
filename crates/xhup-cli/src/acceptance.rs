@@ -393,10 +393,30 @@ pub fn check_rc(manifest: &AcceptanceManifest) -> Vec<Violation> {
     violations
 }
 
-/// stable 策略校验: schema 3、同 core RC、全部 PASS 及当前构建证据。
+/// A 3.x release requires one complete, current platform receipt.
 /// 这只是纯数据校验;发布必须调用 provenance::verify 校验独立来源和真实附件。
 pub fn check_stable(manifest: &AcceptanceManifest, expected_version: &str) -> Vec<Violation> {
-    check_stable_with_platform_policy(manifest, expected_version, |_, _, _| false)
+    if !expected_version.starts_with("3.") {
+        return check_stable_with_platform_policy(manifest, expected_version, |_, _, _| false);
+    }
+    // Keep all four platform records. A failed check anywhere still blocks
+    // publication. Never pool partial results across platforms.
+    let mut violations =
+        check_stable_with_platform_policy(manifest, expected_version, |_, _, state| {
+            state == CheckState::Unverified
+        });
+    if !manifest.platforms.iter().any(|entry| {
+        JOINT_CHECKS
+            .iter()
+            .all(|key| entry.checks.get(*key) == Some(&CheckState::Pass))
+    }) {
+        violations.push(Violation {
+            platform: None,
+            check: None,
+            message: "One platform must pass every check on the current sealed build".into(),
+        });
+    }
+    violations
 }
 
 /// The platform decision may only defer individual statuses after independent

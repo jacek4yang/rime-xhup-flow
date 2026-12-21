@@ -9,7 +9,7 @@ name: XHUP Flow RC Release
 # 行为:
 # - RC:构建当前源码版本;publish=true 时签名 Android 并创建草稿 Pre-release。
 # - stable:消费独立 Product Packaging run 的正式版本原字节;必须重新完成
-#   同源 CI 与全量原生证明；平台验收默认严格，2.1.0 仅按精确绑定的维护者决定披露例外。
+#   Require matching CI and full audit proofs. 3.x requires one complete platform receipt.
 # - publish=false 不创建 tag/Release;所有公开版本仍须人工复核草稿。
 #
 # 签名如实标注:桌面产物未签名/未公证(仓库无相应凭据);Android 仅在
@@ -326,6 +326,8 @@ jobs:
           else
             policy="$(jq -er '.policy' artifacts/QUALIFICATION.json)"
             case "$policy" in
+              one-platform-rebuilt-release-v1)
+                banner="正式版。当前安装包至少在一个平台通过全部 15 项验收。各平台结果见下表，UNVERIFIED 表示尚未完成验证。" ;;
               full-platform-rebuilt-release-v1)
                 banner="正式版本：独立构建并重新验收当前版本字节，不重命名或晋升旧 RC 附件。" ;;
               *) exit 1 ;;

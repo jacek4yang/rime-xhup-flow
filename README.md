@@ -28,7 +28,7 @@ v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 当前源码版本为 **3.0.0-rc.1**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
 中实际发布的附件才是可下载构建。3.0 不沿用任何旧版平台豁免。
 
-RC 不等于全平台成熟正式版。正式发布必须对当前版本的准确安装包字节重新验收；
+RC 不等于全平台成熟正式版。正式发布须在至少一个平台用当前版本的准确安装包通过全部十五项验收；
 每次构建的 `ACCEPTANCE.json` 明示实际状态，`UNVERIFIED` 始终表示尚未验证。
 Linux 底层 librime 测试不能替代 Windows Weasel、macOS Squirrel、Android
 Fcitx5-Rime 或完整 Linux 桌面体验验收。Windows/macOS 包未签名，macOS 未公证；

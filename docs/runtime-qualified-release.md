@@ -1,6 +1,8 @@
-# 正式版完整平台与同源运行时资格
+# 正式版平台验收与同源运行时资格
 
-当前策略为 `full-platform-rebuilt-release-v1`。它补充平台验收，不能豁免平台验收。
+3.x 采用 `one-platform-rebuilt-release-v1`。至少一个平台须对本次构建完成全部十五项验收。
+四个平台均保留逐项记录，其他平台可以保留 UNVERIFIED，任何平台的 FAIL 都会阻断发布。
+选择 `full-platform-rebuilt-release-v1` 时仍须四个平台全部通过。
 v2.0.0 的 `runtime-qualified-user-platform-testing-v1` 是历史特批；
 旧记录保留，旧授权不能用于新版本。
 
@@ -11,7 +13,7 @@ v2.0.0 的 `runtime-qualified-user-platform-testing-v1` 是历史特批；
 CI、16 分片原始证明、8 个同源产物封存校验和发布者身份要求保留。未验项必须
 如实保留 UNVERIFIED；Linux 的 [GTK3/Fcitx5 已知问题](https://github.com/jacek4yang/rime-xhup-flow/issues/219)
 在 flow_sentence_input 标记 FAIL，并在发布页展示。其他失败仍阻塞，N/A 不放行。
-后续正式版仍走完整平台验收；该决定不是通用跳过开关。
+该决定只适用于上述 v2.1.0 构建。
 
 ## 两阶段发布
 
@@ -51,9 +53,9 @@ Ubuntu 24.04 的 RPM 4.18.2 `rpm2cpio` 要求 `LONGARCHIVESIZE`，当前构建�
 
 ## 必需证明
 
-- [schema 3 平台收据](platform-acceptance.md)：四个平台全部检查项 PASS，
-  `tested_build` 与当前版本、源码及 BUILD-MANIFEST 摘要一致。FAIL、UNVERIFIED、
-  N/A、旧 schema、无证据均拒绝。上面的 2.1.0 单次决定仅对所列状态作例外。
+- [schema 3 平台收据](platform-acceptance.md)：至少一个平台全部 PASS，不能跨平台拼凑。每个 PASS 的
+  `tested_build` 与当前版本、源码及 BUILD-MANIFEST 摘要一致。3.x 拒绝 FAIL、
+  N/A、旧 schema 或没有证据的 PASS。
 - CI、Full Regression、Product Packaging 三次不同成功运行，来自本仓库 main，
   精确绑定同一构建 SHA；打包必须是独立 workflow_dispatch。
 - CI 六个必需任务全部成功，拒绝缺失、分页截断、跳过和不同源任务。
@@ -82,7 +84,7 @@ CI 的发布行为套件使用 `test_*.py` 统一发现，不维护容易失效�
 
 `release/qualification-v<VERSION>.json`：
 
-- `schema_version: 2`，`policy: full-platform-rebuilt-release-v1`；
+- `schema_version: 2`，3.x 使用 `policy: one-platform-rebuilt-release-v1`；
 - `version`、`accepted_rc`、`source_commit`、`build_manifest_sha256`；
 - `repository`、`approved_by`、真实 UTC `approved_at`；
 - `rationale`、非空 `limitations`，如尚未提供桌面签名，但不得将未验平台列为豁免；

@@ -9,6 +9,7 @@ use std::path::Path;
 
 /// Versioned strict policy; historical platform waivers cannot qualify new builds.
 pub const POLICY: &str = "full-platform-rebuilt-release-v1";
+const ONE_PLATFORM: &str = "one-platform-rebuilt-release-v1";
 const V210_POLICY: &str = "owner-approved-runtime-only-v2.1.0";
 const V210_SOURCE: &str = "25ccb5cc422356f51c1826c0c729a989f8336d43";
 const V210_SEAL: &str = "a14d6c70e2acc959ce98a4fdc4969387a1f6f55b21c865bdb97f3c9e8d07f64c";
@@ -198,7 +199,10 @@ fn check(
 ) -> Result<(), String> {
     let a = authorization;
     require(
-        a.schema_version == 2 && (a.policy == POLICY || is_v210_exception(a, context)),
+        a.schema_version == 2
+            && (a.policy == POLICY
+                || (a.policy == ONE_PLATFORM && context.version.starts_with("3."))
+                || is_v210_exception(a, context)),
         "unsupported release qualification policy",
     )?;
     require(
@@ -345,10 +349,13 @@ pub fn verify(
 ) -> Vec<Violation> {
     let decision = check(manifest, authorization, context);
     let v210 = decision.is_ok() && is_v210_exception(authorization, context);
-    let mut violations =
+    let mut violations = if decision.is_ok() && authorization.policy == ONE_PLATFORM {
+        super::check_stable(manifest, context.version)
+    } else {
         check_stable_with_platform_policy(manifest, context.version, |platform, check, state| {
             v210 && v210_defers(platform, check, state)
-        });
+        })
+    };
     if let Err(message) = decision {
         violations.push(Violation {
             platform: None,

@@ -4,6 +4,7 @@
 Only network and full-audit collection are substituted; this is not real platform
 acceptance, signing, CI coverage, or a GitHub publication.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -116,6 +117,8 @@ else: sys.exit(99)
     def payload(self, version, directory, source=SOURCE):
         directory.mkdir()
         names = [f"xhup-flow-rime-v{version}.zip"]
+        if version.startswith("3."):
+            names.append(f"xhup-flow-input-method-v{version}-linux-mint-22.3-amd64.deb")
         names += [f"xhup-flow-trainer-v{version}-{suffix}" for suffix in (
             "windows-x64-setup.exe", "windows-x64.msi", "macos-universal.dmg", "linux-amd64.deb",
             "linux-x86_64.rpm", "android-arm64.apk", "android-universal.apk")]
@@ -152,6 +155,69 @@ else: sys.exit(99)
         self.manifest["platforms"][0]["checks"]["clean_install"] = "UNVERIFIED"
         self.assertNotEqual(self.run_block().returncode, 0)
         self.assertFalse((self.work / "artifacts/QUALIFICATION.json").exists())
+
+    def configured_v3(self, verified="linux"):
+        version = "3.0.0"
+        shutil.rmtree(self.remote)
+        self.names = self.payload(version, self.remote)
+        initial = self.command("init-acceptance", "--version", version,
+                               "--source-commit", SOURCE, "--artifacts-dir", str(self.remote))
+        self.assertEqual(initial.returncode, 0, initial.stderr)
+        self.manifest = json.loads(initial.stdout)
+        self.manifest["accepted_rc"] = version + "-rc.1"
+        tested = {k: self.manifest[k] for k in ("version", "source_commit", "build_manifest_sha256")}
+        entries = {p["platform"]: p for p in self.manifest["platforms"]}
+        entry = entries[verified]
+        self.assertEqual(len(entry["checks"]), 15)
+        entry.update(runtime="SYNTHETIC", evidence="SYNTHETIC TEST ONLY",
+                     verified_at="2026-10-05T00:00:00Z", tested_build=tested)
+        entry["checks"] = dict.fromkeys(entry["checks"], "PASS")
+        self.env.update(VERSION=version, CORE=version)
+        self.decision.update(policy="one-platform-rebuilt-release-v1", version=version,
+                             accepted_rc=self.manifest["accepted_rc"],
+                             build_manifest_sha256=self.manifest["build_manifest_sha256"])
+        ranks = b"phase\tcode\ttext\tlegacy_rank\tjoint_rank\n"
+        (self.proofs / "rank-changes.tsv").write_bytes(ranks)
+        measured = dict(mappings=197719, protected=2959, changed=dict(clean=0, learned=0, selected=0),
+                        rank_changes_sha256=hashlib.sha256(ranks).hexdigest())
+        (self.proofs / "coverage.json").write_text(json.dumps(dict(
+            version=2, revision=SOURCE, run="12.1", plan_sha256="a" * 64, partitions_completed=16,
+            rows=dict(static=141138, extended=1301434, open=1000), joint=measured)))
+        return entries
+
+    def test_v3_one_complete_platform_preserves_unverified_states(self):
+        self.configured_v3()
+        result = self.run_block()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = dict(line.split("=", 1) for line in (self.work / "output").read_text().splitlines())
+        self.assertEqual(output["acceptance_linux"], "PASS")
+        for name in ("windows", "macos", "android"):
+            self.assertEqual(output[f"acceptance_{name}"], "UNVERIFIED")
+        self.assertEqual(json.loads((self.work / "artifacts/ACCEPTANCE.json").read_text()), self.manifest)
+
+    def test_v3_incomplete_platform_blocks_publication(self):
+        entries = self.configured_v3()
+        entries["linux"]["checks"]["learning_persistence"] = "UNVERIFIED"
+        self.assertNotEqual(self.run_block().returncode, 0)
+
+    def test_v3_failure_anywhere_blocks_publication(self):
+        entries = self.configured_v3()
+        entries["android"]["checks"]["joint_default"] = "FAIL"
+        self.assertNotEqual(self.run_block().returncode, 0)
+
+    def test_v3_still_checks_rank_diff(self):
+        self.configured_v3()
+        (self.proofs / "rank-changes.tsv").write_bytes(b"altered")
+        self.assertNotEqual(self.run_block().returncode, 0)
+
+    def test_v3_explicit_full_policy_stays_strict(self):
+        self.configured_v3()
+        self.decision["policy"] = "full-platform-rebuilt-release-v1"
+        self.assertNotEqual(self.run_block().returncode, 0)
+
+    def test_v3_policy_cannot_authorize_v2(self):
+        self.decision["policy"] = "one-platform-rebuilt-release-v1"
+        self.assertNotEqual(self.run_block().returncode, 0)
 
     def configured_v210_exception_with_synthetic_bytes(self):
         repo, version, rc = "jacek4yang/rime-xhup-flow", "2.1.0", "2.1.0-rc.1"
