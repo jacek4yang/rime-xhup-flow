@@ -57,7 +57,7 @@ local function func(translation, env)
 
   for cand in translation:iter() do
     local hint_code = nil
-    if show_hint and (cand.type == "table" or cand.type == "user_table") then
+    if show_hint and (cand.type == "table" or cand.type == "user_table" or cand.type == "phrase") then
       hint_code = should_hint(input, cand.text, env.hints)
     end
 
