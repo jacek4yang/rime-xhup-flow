@@ -168,9 +168,7 @@ local function open_dictionaries(env)
     local index = require("xhup_flow.data.native_edges")
     assert(index.identity and index.identity == config:get_string("flow_lookup/compiled_index_id"))
     env.edge_lengths = index
-    local prefixes = require("xhup_flow.prefix_index")
-    env.mixed_prefix = assert(prefixes.open(require("xhup_flow.data.mixed_prefixes"),
-      config:get_string("flow/mixed_prefix_index_id")))
+    env.prefix_identity = assert(config:get_string("flow/mixed_prefix_index_id"))
   else env.native_error = "dictionary lookup construction failed" end
 end
 
@@ -183,7 +181,7 @@ function M.fini(env)
   env.memory, env.native, env.edge_lengths = nil, nil, nil
   env.aliases, env.reverse, env.lexical_score, env.transition_score = nil, nil, nil, nil
   env.primary_full_code_split_penalty = nil
-  env.joint_ready, env.unopened = nil, nil
+  env.joint_ready, env.prefix_identity = nil, nil
   env.lexical_cache = nil
   env.policy, env.mixed_prefix, env.fixed_first = nil, nil, nil
   env.boundaries, env.boundary_count = nil, nil
@@ -330,10 +328,7 @@ local function initialize(env)
     assert(not lookup_prism or lookup_prism == "xhup_flow_user")
   end
   local joint = require("xhup_flow.joint_decoder")
-  local model = require("xhup_flow.data.joint_scores")
-  local lexical, transition, split_penalty, row = joint.scorer(model, config:get_string("flow/joint_model_id"))
-  assert(type(model.fixed_first) == "table")
-  env.fixed_first = model.fixed_first
+  env.model_identity = assert(config:get_string("flow/joint_model_id"))
   local aliases = Memory(env.engine, env.engine.schema, "flow_aliases")
   assert(aliases.user_dict == nil)
   if not legacy then assert(aliases.dict and aliases.dict.loaded) end
@@ -345,33 +340,34 @@ local function initialize(env)
   -- not exposed by the binding. A missing capability does not waive identity.
   probe_legacy_tables(env, aliases, joint)
   env.lexical_cache = joint.readonly_cache(env.memory, aliases, env.reverse)
-  env.lexical_score, env.transition_score, env.transition_row = lexical, transition, row
-  env.primary_full_code_split_penalty = split_penalty
   env.joint, env.policy = joint, require("xhup_flow.joint_policy")
   require("xhup_flow.context_ranker").init(env)
   env.joint_ready = true
 end
 
--- An asynchronous frontend can already be forwarding unhandled control
--- keys while creating its first Rime session. Do not hold up that event
--- loop opening the lexicons. The very first Chinese query, including an
--- assigned shortcut, must complete every check before it may yield.
+-- The native writer and its callback must be created on the owning Lua
+-- state. A translation coroutine may be collected before session teardown.
 function M.init(env)
-  env.serial, env.unopened = 0, true
-  learning_status(env, "pending")
-end
-
-function M.prepare(env)
-  if env.unopened then
-    env.unopened = false
-    if not pcall(initialize, env) or not env.joint_ready then
-      fault(env, "initialization")
-    end
+  env.serial = 0
+  if not pcall(initialize, env) or not env.joint_ready then
+    fault(env, "initialization")
   end
 end
 
 local function search(input, segment, env)
   local joint = env.joint
+  -- Only immutable projections are deferred. This leaves the frontend free
+  -- to deliver startup control events. Every query, even one key, must
+  -- successfully validate both projections before entering the policy.
+  if not env.lexical_score then
+    local prefixes = require("xhup_flow.prefix_index")
+    env.mixed_prefix = assert(prefixes.open(require("xhup_flow.data.mixed_prefixes"), env.prefix_identity))
+    local model = require("xhup_flow.data.joint_scores")
+    assert(type(model.fixed_first) == "table")
+    env.fixed_first = model.fixed_first
+    env.lexical_score, env.transition_score, env.primary_full_code_split_penalty,
+      env.transition_row = joint.scorer(model, env.model_identity)
+  end
   local snapshot = env.lexical_cache.snapshot
   local result, stats
   if snapshot and snapshot.raw == input then
@@ -393,7 +389,6 @@ end
 
 function M.func(input, segment, env)
   if not segment:has_tag("abc") then return end
-  M.prepare(env)
   env.lookup_count, env.query_count, env.user_lookup_count = 0, 0, 0
   if not env.joint_ready or #input == 0 or input:find("[^a-z]")
       or segment._end - segment.start ~= #input then

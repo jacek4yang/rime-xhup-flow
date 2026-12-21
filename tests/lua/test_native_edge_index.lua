@@ -28,7 +28,7 @@ Segment = function(start, finish) return { start = start, _end = finish } end
 local function fixture(lengths, exact)
   local queries, lookups, current = {}, 0, ""
   local env = { engine = { context = {set_property=function() end} },
-    edge_lengths=lengths, lexical_cache={}, joint_ready=true, serial=0,
+    edge_lengths=lengths, lexical_score=function() end, lexical_cache={}, joint_ready=true, serial=0,
     joint={
       lexicon=function() return {}, {lookups=0, normalization_budget=0, truncated=0} end,
       search=function() return {paths={}, truncated_edges=0} end
@@ -112,7 +112,7 @@ for _, setting in ipairs({"dictionary", "prism", "packs", "old_api", "missing", 
   local env = { engine = { schema={config=config}, context={
     set_property=function(_, k,v) properties[k]=v end
   } } }
-  policy.init(env); policy.prepare(env)
+  policy.init(env)
   check(not env.joint_ready and not env.edge_lengths and properties.xhup_flow_joint_decoder_status=="fault",
         "invalid index must stop initialization: "..setting)
   policy.fini(env)
