@@ -30,6 +30,21 @@ class RimeArchive(unittest.TestCase):
         self.zip = self.work / "package.zip"
         archive.create(self.zip, self.paths)
 
+    def test_reject_a_reproducible_build_of_a_retired_engine(self):
+        schema = "xhup_flow.schema.yaml"
+        for before, after in (
+                (b"switches:", b"switches:\n  - name: joint_decoder\n    reset: 1"),
+                (b"    - punct_translator", b"    - punct_translator\n    - table_translator"),
+                (b"  enable_user_dict: true", b"  enable_user_dict: false"),
+                (b"flow:\n", b"flow:\n  ranking_policy: native-prefix-v1\n")):
+            with self.subTest(after=after), self.assertRaises(ValueError):
+                archive.require_joint({**self.paths, schema: self.paths[schema].replace(before, after)})
+        for missing in ("guard", "joint_policy", "data/prefix_05"):
+            broken = dict(self.paths)
+            del broken[f"lua/xhup_flow/{missing}.lua"]
+            with self.assertRaises(ValueError):
+                archive.require_joint(broken)
+
     def test_pre_archive_cli_uses_exact_inventory(self):
         command = [sys.executable, str(ROOT / "tests/release/rime_archive.py"), "verify", str(self.package)]
         result = subprocess.run(command, capture_output=True, text=True)

@@ -2,9 +2,47 @@
 """Create/check the public Rime ZIP against an immutable trusted compiler snapshot."""
 import argparse
 from pathlib import Path
+import re
 import stat
 import zipfile
 from check_generated_runtime_sources import compile_reference, verify as verify_runtime
+
+
+def require_joint(contents):
+    """Guard even a perfectly reproducible build of the wrong engine."""
+    import yaml
+    schema = yaml.safe_load(contents["xhup_flow.schema.yaml"])
+    selector = yaml.safe_load(contents["default.custom.yaml"])
+    names = [item.get("name") for item in schema.get("switches", [])]
+    if (schema["schema"]["schema_id"] != "xhup_flow"
+            or selector != {"patch": {"schema_list": [{"schema": "xhup_flow"}]}}
+            or "xhup_flow_static.schema.yaml" in contents
+            or "xhup_flow.custom.yaml" in contents
+            or names != ["ascii_mode", "ascii_punct", "full_shape", "quick_hint",
+                         "debug_candidate_annotations", "context_ranker", "user_memory"]):
+        raise ValueError("The public scheme must have no decoder switch or alternate defaults")
+    engine = schema["engine"]
+    if (engine.get("translators") != ["punct_translator", "lua_translator@*xhup_flow.native_tail"]
+            or "lua_processor@*xhup_flow.guard" not in engine.get("processors", [])
+            or engine.get("filters") != ["lua_filter@*xhup_flow.quick_hint",
+                                        "lua_filter@*xhup_flow.user_memory", "uniquifier"]
+            or any("initial_quality" in value for value in schema.values() if isinstance(value, dict))
+            or {"ranking_policy", "enable_mixed_words", "mixed_search", "joint_decoder"} & schema["flow"].keys()):
+        raise ValueError("Independent translator, filter or alternate ranking policy")
+    if (schema["flow"]["user_dict"] != "xhup_flow_user"
+            or schema["flow"]["enable_user_dict"] is not True
+            or any(schema[key]["enable_user_dict"] is not False
+                   for key in ("translator", "flow_aliases", "flow_readonly", "flow_lookup"))):
+        raise ValueError("Expected one bounded native writer")
+    required = {"guard", "joint_policy", "native_tail", "joint_decoder", "mixed_words",
+                "prefix_index", "data/mixed_prefixes", "data/joint_scores", "data/native_edges"}
+    required.update(f"data/prefix_{i:02d}" for i in range(16))
+    if not all(contents.get(f"lua/xhup_flow/{name}.lua") for name in required):
+        raise ValueError("Missing joint engine or projection")
+    for name, data in contents.items():
+        if (name in ("lua/xhup_flow/prefer_exact_word.lua", "lua/xhup_flow/full_span.lua")
+                or name.endswith(".lua") and re.search(rb"""(?:get|set)_option\s*\(\s*["']joint_decoder["']""", data)):
+            raise ValueError("Retired decoder path in " + name)
 
 
 def payloads(package, root, reference=None):
@@ -14,7 +52,9 @@ def payloads(package, root, reference=None):
     verify_runtime(package, root, reference)
     # Never reopen caller-controlled files after verification. The private
     # compiler output supplies the immutable snapshot, including notices.
-    return {name: (reference.directory / name).read_bytes() for name in reference.artifacts}
+    contents = {name: (reference.directory / name).read_bytes() for name in reference.artifacts}
+    require_joint(contents)
+    return contents
 
 
 def check(archive, contents):
