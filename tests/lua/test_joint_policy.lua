@@ -24,8 +24,8 @@ local function node(keys, text, value)
            previous={}, edge={keys=keys, text=text, codes={1}, native_key="a ",
                word=utf8.len(text)>1, source="canonical"} }
 end
-local function rank(code, nodes, exact, candidates, fixed, user)
-  local memory = {lang_name="test", dict_lookup=function() end, iter_dict=stream({})}
+local function rank(code, nodes, exact, candidates, fixed, user, dictionary)
+  local memory = dictionary or {lang_name="test", dict_lookup=function() end, iter_dict=stream({})}
   local aliases = { dict_lookup=function() end, iter_dict=stream(exact) }
   local properties = {}
   local env = {
@@ -34,6 +34,7 @@ local function rank(code, nodes, exact, candidates, fixed, user)
     native={lang_name="test", user_dict=user, query=function() return {iter=stream(candidates)} end},
     joint=search, fixed_first=fixed or {}, memory=memory, aliases=aliases,
     query_count=0, user_lookup_count=0,
+    lexical_score=function(_,weight) return weight end, transition_score=function() return 0 end,
   }
   local next_item = policy.rank(code,{start=7,_end=7+#code},env,nodes,
                                 function() return {} end,false)
@@ -74,6 +75,31 @@ for _,case in ipairs({{"gvyt","鲑","规约"},{"abcd","字","词语"}}) do
   check(out[1].text==glyph,"a stronger shaped character wins beyond the half-bit prior")
   out = rank(code, {node(code,glyph,-10000),node(code,word,-22100)}, {{text=glyph}}, {})
   check(out[1].text==glyph,"stronger character evidence wins")
+end
+-- The first matching prefix wins. A cache must never turn a later whole
+-- word into the first match or consult row 65. Reopening the decision
+-- also has to discard the snapshot.
+do
+  local rows, lookups = {{text="甲",weight=-100},{text="甲乙",weight=500}}, 0
+  for i=3,63 do rows[i] = {text="字"..i,weight=1} end
+  rows[64], rows[65] = {text="乙",weight=-20}, {text="丙",weight=999}
+  local dictionary = {
+    dict_lookup=function(_,key,prediction,limit)
+      check(key=="ni" and not prediction and limit==64,"fixed lexical bound")
+      lookups = lookups+1
+    end,
+    iter_dict=stream(rows)
+  }
+  local candidates = {}
+  for i,text in ipairs({"甲乙","甲","乙","丙"}) do
+    candidates[i] = proposal(text,2)
+    candidates[i].preedit = "ni"
+  end
+  local function query() return rank("ni",{},{},candidates,nil,nil,dictionary) end
+  local result = query()
+  check(lookups==1 and result[1].text=="乙" and result[2].text=="甲", "ordered lookup once per token")
+  rows[1].weight = 20
+  check(query()[1].text=="甲" and lookups==2,"fresh bucket after decision")
 end
 local failed = {lookup_words=function() error("storage failure") end}
 local result, properties = rank("nihc",{complete[1],partial},{},{},nil,failed)

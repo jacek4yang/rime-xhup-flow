@@ -17,15 +17,27 @@ end
 -- Spaces in a native preedit are display separators, never input positions.
 -- A failed reconstruction can still supply the genuine object for a path
 -- independently proved in the lattice.
-local function lexical_score(input, candidate, env)
+local function lexical_score(input, candidate, env, readings)
   local preedit = candidate.preedit
   if not preedit or preedit:gsub(" ", "") ~= input then return nil end
   local position, offset, value, previous = 1, 0, 0, nil
   local text = candidate.text
   for token in preedit:gmatch("[a-z]+") do
-    local matched, rows = false, 0
-    env.memory:dict_lookup(token, false, 64)
-    for entry in env.memory:iter_dict() do
+    -- A native homophone bucket can supply hundreds of proposals. Read
+    -- the bounded, immutable dictionary rows once per token and decision.
+    -- Preserve their order, including a shorter prefix before a longer one.
+    local rows = readings[token]
+    if not rows then
+      rows = {}
+      env.memory:dict_lookup(token, false, 64)
+      for entry in env.memory:iter_dict() do
+        rows[#rows+1] = { text = entry.text, weight = entry.weight }
+        if #rows == 64 then break end
+      end
+      readings[token] = rows
+    end
+    local matched = false
+    for _, entry in ipairs(rows) do
       local word = entry.text
       if text:sub(position, position + #word - 1) == word then
         local edge = { text = word }
@@ -35,8 +47,6 @@ local function lexical_score(input, candidate, env)
         matched = true
         break
       end
-      rows = rows + 1
-      if rows == 64 then break end
     end
     if not matched then return nil end
     offset = offset + #token
@@ -191,6 +201,7 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     end
   end
 
+  local readings = {}
   local function offer_native(candidate)
     if candidate.start ~= start or candidate._end <= start or candidate._end > finish then return end
     local kind = candidate.type
@@ -204,7 +215,7 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     if not row.native or kind == "user_table" or
         (kind == "sentence" and not row.learned) then row.native = candidate end
     if not row.path and not row.lexical then
-      row.lexical = lexical_score(used, candidate, env)
+      row.lexical = lexical_score(used, candidate, env, readings)
     end
     -- A verified sequence of complete primary spellings is stronger evidence
     -- than splitting those keys into several ambiguous shortcuts.
