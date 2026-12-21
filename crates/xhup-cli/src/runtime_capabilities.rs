@@ -52,7 +52,7 @@ pub struct RuntimeCapabilities {
     pub contextual_decoder: Capability,
     pub learning_configured: Capability,
     pub storage_writable: Capability,
-    pub static_fallback_usable: Capability,
+    pub joint_result_verified: Capability,
 }
 
 /// Supplied only by an actual same-environment runtime probe/acceptance adapter.
@@ -65,7 +65,7 @@ pub struct RuntimeObservation {
     pub contextual_decoder: bool,
     pub learning_configured: bool,
     pub storage_writable: bool,
-    pub static_fallback_usable: bool,
+    pub joint_result_verified: bool,
 }
 
 impl Default for RuntimeCapabilities {
@@ -78,7 +78,7 @@ impl Default for RuntimeCapabilities {
             contextual_decoder: Capability::UNKNOWN,
             learning_configured: Capability::UNKNOWN,
             storage_writable: Capability::UNKNOWN,
-            static_fallback_usable: Capability::UNKNOWN,
+            joint_result_verified: Capability::UNKNOWN,
         }
     }
 }
@@ -88,6 +88,11 @@ impl RuntimeCapabilities {
         if observed.lua_filter_active && !observed.lua_registered {
             return Err("Lua filter cannot be active without Lua registration");
         }
+        if observed.joint_result_verified
+            && !(observed.lua_registered && observed.live_evidence_provider)
+        {
+            return Err("A joint result needs registered Lua and live lexical evidence");
+        }
         let runtime = |value| Capability::observed(value, Evidence::Runtime);
         self.lua_registered = runtime(observed.lua_registered);
         self.lua_filter_active = runtime(observed.lua_filter_active);
@@ -95,15 +100,16 @@ impl RuntimeCapabilities {
         self.contextual_decoder = runtime(observed.contextual_decoder);
         self.learning_configured = runtime(observed.learning_configured);
         self.storage_writable = runtime(observed.storage_writable);
-        self.static_fallback_usable = runtime(observed.static_fallback_usable);
+        self.joint_result_verified = runtime(observed.joint_result_verified);
         Ok(())
     }
 
-    /// Baseline infrastructure only, NOT decoding/learning/release correctness.
+    /// Availability for a measured query. Learning and release checks are separate.
     pub fn live_flow_infrastructure_ready(&self) -> bool {
         self.lua_registered.runtime_available()
             && self.lua_filter_active.runtime_available()
-            && self.static_fallback_usable.runtime_available()
+            && self.live_evidence_provider.runtime_available()
+            && self.joint_result_verified.runtime_available()
     }
 
     pub fn format_report(&self) -> String {
@@ -116,7 +122,7 @@ impl RuntimeCapabilities {
             ("contextual_decoder", self.contextual_decoder),
             ("learning_configured", self.learning_configured),
             ("storage_writable", self.storage_writable),
-            ("static_fallback_usable", self.static_fallback_usable),
+            ("joint_result_verified", self.joint_result_verified),
         ] {
             text.push_str(&format!(
                 "  {name}: {:?} ({:?})\n",
@@ -138,7 +144,7 @@ mod tests {
             contextual_decoder: false,
             learning_configured: false,
             storage_writable: false,
-            static_fallback_usable: true,
+            joint_result_verified: false,
         }
     }
     #[test]
@@ -160,11 +166,25 @@ mod tests {
     fn filter_does_not_imply_decoder_learning_or_writable_storage() {
         let mut caps = RuntimeCapabilities::default();
         caps.apply_runtime(observation()).unwrap();
-        assert!(caps.live_flow_infrastructure_ready());
+        assert!(!caps.live_flow_infrastructure_ready());
         assert!(!caps.contextual_decoder.runtime_available());
         assert!(!caps.live_evidence_provider.runtime_available());
         assert!(!caps.learning_configured.runtime_available());
         assert!(!caps.storage_writable.runtime_available());
+    }
+    #[test]
+    fn joint_evidence_is_required_even_with_working_filters() {
+        let mut caps = RuntimeCapabilities::default();
+        let mut obs = observation();
+        obs.joint_result_verified = true;
+        assert!(caps.apply_runtime(obs).is_err());
+        obs.live_evidence_provider = true;
+        caps.apply_runtime(obs).unwrap();
+        assert!(caps.live_flow_infrastructure_ready());
+        assert!(!caps.storage_writable.runtime_available());
+        obs.joint_result_verified = false;
+        caps.apply_runtime(obs).unwrap();
+        assert!(!caps.live_flow_infrastructure_ready());
     }
     #[test]
     fn contradictory_runtime_evidence_is_rejected_without_mutation() {
