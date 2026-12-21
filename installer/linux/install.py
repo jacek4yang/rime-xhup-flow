@@ -241,6 +241,26 @@ def resume_install(paths, previous, release, inventory, root):
     return Plan({}, meta, dict(verified), learning)
 
 
+def schema_for_migration(paths, previous, custom):
+    """Identify positional edits retained across removal without guessing a layout."""
+    current = paths.contents(SCHEMA)
+    if current is not None:
+        return decoded(current)
+    if previous.get("removal"):
+        previous = paths.info(previous["removal"])
+    if previous.get("action") == "remove" and previous.get("prior"):
+        removed = previous["files"].get(SCHEMA)
+        verified = paths.info(previous["prior"]).get("verified_files", {})
+        if (
+            removed
+            and removed["after"] is None
+            and removed["before"] == verified.get(SCHEMA)
+            and digest(custom) == verified.get(CUSTOM)
+        ):
+            return decoded(paths.snapshot(previous, removed))
+    return ""
+
+
 def stage_install(paths, previous, root):
     release = verify_release()
     inventory = {k: v for k, v in release["files"].items() if managed(k)}
@@ -251,10 +271,10 @@ def stage_install(paths, previous, root):
     watched = (DEFAULT, CUSTOM, SCHEMA, *MENU_SOURCES, *inventory.keys(), *files.keys())
     observed = {key: digest(paths.contents(key)) for key in watched}
     existing = paths.contents(DEFAULT)
-    old_schema = decoded(paths.contents(SCHEMA))
     custom = paths.contents(CUSTOM)
     if custom is not None:
         try:
+            old_schema = schema_for_migration(paths, previous, custom)
             files[CUSTOM] = migrate(decoded(custom), old_schema).encode()
         except Conflict as exc:
             raise Conflict(CUSTOM + " - " + str(exc)) from None
@@ -371,6 +391,8 @@ def stage_rollback(paths, previous):
         previous = paths.info(previous["prior"])
     prior = paths.info(previous["prior"]) if previous.get("prior") else {}
     meta = {k: v for k, v in prior.items() if k not in ("id", "files", "prior")}
+    if prior.get("action") == "remove":
+        meta["removal"] = prior["id"]
     meta.update(action="rollback", installed=prior.get("installed", False))
     changes = paths.inverse(previous)
     return Plan(changes, meta, {k: digest(paths.contents(k)) for k in changes})

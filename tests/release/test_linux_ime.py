@@ -246,6 +246,43 @@ class Transaction(unittest.TestCase):
             undo = self.paths.inverse(tx)
             self.assertEqual(undo[name], b"patch:\n  menu/page_size: 8\n")
 
+    def test_reinstall_identifies_migrated_switches_after_removal(self):
+        custom = b"patch:\n  switches/@4/reset: 0\n"
+        source = schema(config.SWITCHES).encode()
+        files = {install.SCHEMA: source, journal.CUSTOM: custom}
+        verified = {k: journal.digest(v) for k, v in files.items()}
+        with self.paths.lock():
+            active = self.paths.begin(
+                files, {**self.metadata, "verified_files": verified}
+            )
+            self.paths.apply(active, files)
+            self.paths.finish(active)
+            removal = {install.SCHEMA: None}
+            removed = self.paths.begin(
+                removal, {"action": "remove", "installed": False}
+            )
+            self.paths.apply(removed, removal)
+            self.paths.finish(removed)
+
+            def migrate(patch):
+                previous = install.schema_for_migration(
+                    self.paths, self.paths.info(), patch
+                )
+                return config.migrate(patch.decode(), previous).encode()
+
+            self.assertEqual(migrate(custom), custom)
+            # An edit while uninstalled might target a different switch layout.
+            with self.assertRaises(config.Conflict):
+                migrate(custom.replace(b": 0", b": 1"))
+            # A new explicit schema takes precedence over the removal record.
+            self.path.write_text(schema(config.V2))
+            self.assertNotIn(b"switches", migrate(custom))
+            self.path.unlink()
+            slot = removed["files"][install.SCHEMA]["slot"]
+            (self.paths.state / removed["id"] / str(slot)).write_bytes(b"corrupt")
+            with self.assertRaisesRegex(config.Conflict, "Backup"):
+                migrate(custom)
+
     def test_login_resumes_exact_files_and_rolls_back_both_steps(self):
         inventory = {install.SCHEMA: journal.digest(b"after")}
         compiled = "build/xhup_flow.schema.yaml"
