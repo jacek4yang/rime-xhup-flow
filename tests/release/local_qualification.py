@@ -85,6 +85,8 @@ def verify_build(directory, source, artifacts, version):
     if not VERSION.fullmatch(version):
         raise ValueError("expected canonical RC or stable artifact version")
     expected = {f"xhup-flow-rime-v{version}.zip", "SHA256SUMS.txt", "CANONICAL-SHA256SUMS.txt", "BUILD-INFO.txt"}
+    if int(version.split(".")[0]) >= 3:
+        expected.add(f"xhup-flow-input-method-v{version}-linux-mint-22.3-amd64.deb")
     for suffix in ("windows-x64-setup.exe", "windows-x64.msi", "macos-universal.dmg", "linux-amd64.deb", "linux-x86_64.rpm", "android-arm64.apk", "android-universal.apk"):
         expected.add(f"xhup-flow-trainer-v{version}-{suffix}")
     build = json.loads((artifacts / "BUILD-MANIFEST.json").read_text())

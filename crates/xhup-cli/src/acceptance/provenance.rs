@@ -125,10 +125,21 @@ fn file_digest(path: &Path) -> io::Result<String> {
     Ok(format!("{:x}", hash.finalize()))
 }
 
-/// Expected published payload: all eight packages plus three metadata files.
+pub(super) fn input_method(version: &str, platform: &str) -> String {
+    if platform == "linux" {
+        format!("xhup-flow-input-method-v{version}-linux-mint-22.3-amd64.deb")
+    } else {
+        format!("xhup-flow-rime-v{version}.zip")
+    }
+}
+
+/// Expected published packages and metadata for this major version.
 /// Rehearsal unsigned APKs deliberately cannot satisfy publication.
 pub fn payload_names(version: &str) -> Vec<String> {
     let mut names = vec![format!("xhup-flow-rime-v{version}.zip")];
+    if super::joint_release(version) {
+        names.push(input_method(version, "linux"));
+    }
     for suffix in [
         "windows-x64-setup.exe",
         "windows-x64.msi",
@@ -220,10 +231,15 @@ pub fn acceptance_template(
             frontend: format!("{frontend} (UNVERIFIED)"),
             os: "UNVERIFIED".into(),
             architecture: architecture.into(),
-            artifact: format!("xhup-flow-trainer-v{version}-{suffix}"),
-            checks: super::CHECK_KEYS
+            artifact: if super::joint_release(version) {
+                input_method(version, platform)
+            } else {
+                format!("xhup-flow-trainer-v{version}-{suffix}")
+            },
+            checks: super::check_keys(version)
+                .iter()
                 .map(|key| (key.to_string(), super::CheckState::Unverified))
-                .into(),
+                .collect(),
             evidence: None,
             verified_at: None,
             runtime: None,

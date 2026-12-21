@@ -65,6 +65,37 @@ pub const CHECK_KEYS: [&str; 12] = [
     "privacy",
 ];
 
+/// v2 receipts remain readable. Do not use their fallback obligations for v3.
+pub const JOINT_CHECKS: [&str; 15] = [
+    "clean_install",
+    "upgrade_from_v1",
+    "upgrade_from_v2",
+    "schema_deployment",
+    "legacy_reachability",
+    "flow_sentence_input",
+    "learning_persistence",
+    "oov_reachability",
+    "context_ranker_neutrality",
+    "joint_default",
+    "decoder_fault_recovery",
+    "frontend_controls",
+    "rollback_and_uninstall",
+    "trainer_lifecycle",
+    "privacy",
+];
+
+fn joint_release(version: &str) -> bool {
+    !matches!(version.split('.').next(), Some("0" | "1" | "2"))
+}
+
+pub fn check_keys(version: &str) -> &'static [&'static str] {
+    if joint_release(version) {
+        &JOINT_CHECKS
+    } else {
+        &CHECK_KEYS
+    }
+}
+
 /// 发布工件名 + SHA256(小写 hex)。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArtifactRecord {
@@ -296,7 +327,7 @@ pub fn validate_structure(manifest: &AcceptanceManifest) -> Vec<Violation> {
                 });
             }
         }
-        for key in CHECK_KEYS {
+        for &key in check_keys(&manifest.version) {
             if !entry.checks.contains_key(key) {
                 violations.push(Violation {
                     platform: Some(entry.platform.clone()),
@@ -306,13 +337,22 @@ pub fn validate_structure(manifest: &AcceptanceManifest) -> Vec<Violation> {
             }
         }
         for key in entry.checks.keys() {
-            if !CHECK_KEYS.contains(&key.as_str()) {
+            if !check_keys(&manifest.version).contains(&key.as_str()) {
                 violations.push(Violation {
                     platform: Some(entry.platform.clone()),
                     check: Some(key.clone()),
-                    message: format!("未知检查项 {key}(允许列表见 CHECK_KEYS)"),
+                    message: format!("未知检查项 {key}"),
                 });
             }
+        }
+        if joint_release(&manifest.version)
+            && entry.artifact != provenance::input_method(&manifest.version, &entry.platform)
+        {
+            violations.push(Violation {
+                platform: Some(entry.platform.clone()),
+                check: None,
+                message: "The platform must qualify its own input method download".into(),
+            });
         }
         if !manifest.artifacts.iter().any(|a| a.name == entry.artifact) {
             violations.push(Violation {
@@ -452,11 +492,17 @@ pub fn render_markdown(manifest: &AcceptanceManifest) -> String {
     let mut out = String::new();
     out.push_str("| 用例 | 平台 | 状态 |\n");
     out.push_str("| ---- | ---- | ---- |\n");
-    const LABELS: [(&str, &str); 12] = [
+    const LABELS: [(&str, &str); 18] = [
         ("clean_install", "干净安装"),
         ("upgrade_from_v1", "升级安装(v1 → v2)"),
         ("schema_deployment", "方案部署"),
         ("static_smoke", "静态层冒烟"),
+        ("upgrade_from_v2", "保留 v2 用户配置与词典"),
+        ("legacy_reachability", "原码全覆盖与首选保护"),
+        ("joint_default", "默认联合解码与实际选中来源"),
+        ("decoder_fault_recovery", "解码故障提示与恢复"),
+        ("frontend_controls", "前端编辑与切换"),
+        ("rollback_and_uninstall", "回滚与卸载"),
         ("flow_sentence_input", "Flow 连续组句"),
         ("learning_persistence", "本地学习持久化"),
         ("oov_reachability", "OOV 组合可达"),
@@ -467,7 +513,15 @@ pub fn render_markdown(manifest: &AcceptanceManifest) -> String {
         ("privacy", "隐私(无遥测/本地状态)"),
     ];
     for entry in &manifest.platforms {
-        for (key, label) in LABELS {
+        for &key in check_keys(&manifest.version) {
+            let label = if key == "upgrade_from_v1" && joint_release(&manifest.version) {
+                "从 v1 升级"
+            } else {
+                LABELS
+                    .iter()
+                    .find(|(name, _)| *name == key)
+                    .map_or(key, |(_, label)| label)
+            };
             let state = entry
                 .checks
                 .get(key)

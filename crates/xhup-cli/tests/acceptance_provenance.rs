@@ -466,3 +466,49 @@ fn historical_record_preserved_but_not_stable_evidence() {
     assert!(acceptance::check_rc(&manifest).is_empty());
     assert!(!acceptance::check_stable(&manifest, "2.0.0").is_empty());
 }
+
+#[test]
+fn v3_requires_a_separate_installer_and_live_joint_receipts() {
+    for version in ["3.0.0-rc.1", "3.0.0"] {
+        let dir = std::env::temp_dir().join(format!(
+            "xhup-qualification-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&dir).unwrap();
+        let installer = format!("xhup-flow-input-method-v{version}-linux-mint-22.3-amd64.deb");
+        for name in provenance::payload_names(version) {
+            if name != installer {
+                fs::write(dir.join(name), b"synthetic release bytes").unwrap();
+            }
+        }
+        assert!(provenance::seal(version, SOURCE, &dir).is_err());
+        fs::write(dir.join(&installer), b"synthetic installer").unwrap();
+        provenance::seal(version, SOURCE, &dir).unwrap();
+        let mut manifest = provenance::acceptance_template(version, SOURCE, &dir).unwrap();
+        assert!(acceptance::check_rc(&manifest).is_empty());
+        assert!(!acceptance::check_stable(&manifest, version).is_empty());
+        for entry in &manifest.platforms {
+            assert_eq!(entry.checks["joint_default"], CheckState::Unverified);
+            assert!(entry.checks.contains_key("decoder_fault_recovery"));
+            assert!(entry.checks.contains_key("trainer_lifecycle"));
+            assert!(!entry.checks.contains_key("static_fallback"));
+            if entry.platform == "linux" {
+                assert_eq!(entry.artifact, installer);
+            } else {
+                assert_eq!(entry.artifact, format!("xhup-flow-rime-v{version}.zip"));
+            }
+        }
+        assert!(!acceptance::render_markdown(&manifest).contains("static_fallback"));
+        let old = manifest.clone();
+        manifest.platforms[0].checks.remove("joint_default");
+        manifest.platforms[0]
+            .checks
+            .insert("static_fallback".into(), CheckState::Pass);
+        assert!(!acceptance::check_rc(&manifest).is_empty());
+        let mut wrong = old;
+        wrong.platforms[0].artifact = installer;
+        assert!(!acceptance::check_rc(&wrong).is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}
