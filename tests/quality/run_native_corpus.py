@@ -80,8 +80,9 @@ def main():
     (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     started = time.monotonic()
     with (output / "trace.jsonl").open("w") as stdout, (output / "stderr.log").open("w") as stderr:
-        result = subprocess.run(command, cwd=ROOT, stdout=stdout, stderr=stderr,
-                                env=dict(os.environ, XHUP_LUA_LIBRARY=str(plugin)))
+        env = {"HOME": str(output), "TMPDIR": str(output), "PATH": "/usr/bin:/bin",
+               "LANG": "C.UTF-8", "XHUP_LUA_LIBRARY": str(plugin)}
+        result = subprocess.run(command, cwd=output, stdout=stdout, stderr=stderr, env=env)
     databases = [path.name for path in user.glob("*.userdb*")]
     report = {"returncode": result.returncode, "elapsed_seconds": time.monotonic() - started,
               "unexpected_user_databases": databases, "output": str(output)}

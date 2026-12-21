@@ -112,8 +112,8 @@ int main(int argc, char **argv) {
       selected &= (!raw || !*raw) && !take_commit(api, s, NULL);
     }
     if (deep) fprintf(deep, "%s\t%d\t%d\t%d\n", line, rank, selected, result);
-    failures += !input_ok || !retype_ok || duplicate || (rank && !selected)
-             || (rank == 1 && (!exact || !drained));
+    failures += !input_ok || !retype_ok || !space || !result || !drained || !first
+             || (rank && !selected) || (rank == 1) != exact;
     ++cases;
     printf("%s\t%zu\t%d\t%d\t%d\t%d\t%d\t%d\n",
            line, n, rank <= 5 ? rank : 0, exact && drained, retype_ok, input_ok, drained, first);
