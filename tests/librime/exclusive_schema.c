@@ -1,5 +1,6 @@
 /* Real deployed Rime selector contract; no UI/GTK simulation. */
 #include "runtime_module.h"
+#include "joint_decision.h"
 #include <rime_api.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,8 +8,15 @@
 static int check_commit(RimeApi *api, RimeSessionId session, const char *keys,
                         int select, const char *expected) {
   int failed = 0;
+  XhupDecision last = {0};
   for (const unsigned char *key = (const unsigned char *)keys; *key; ++key) {
     if (!api->process_key(session, *key, 0)) failed = 1;
+    RIME_STRUCT(RimeContext, ctx);
+    if (!api->get_context(session, &ctx)) return 1;
+    if (!ctx.menu.num_candidates ||
+        !xhup_decision(api, session, &last, 0, key - (const unsigned char *)keys + 1,
+                       ctx.menu.candidates[0].text)) failed = 1;
+    api->free_context(&ctx);
   }
   const char *raw = api->get_input(session);
   if (!raw || strcmp(raw, keys)) failed = 1;
@@ -65,7 +73,6 @@ int main(int argc, char **argv) {
   }
   const int lua_present = api->find_module("lua") != NULL;
   if (!failed) {
-    api->set_option(session, "ascii_mode", 0);
     if (lua_present) {
       failed |= check_commit(api, session, "buihys", ' ', "不常用");
       failed |= check_commit(api, session, "gvyt", ' ', "规约");
@@ -73,9 +80,18 @@ int main(int argc, char **argv) {
       failed |= check_commit(api, session, "gvyt", '3', "归约");
       failed |= check_commit(api, session, "gvyt", ' ', "规约");
     } else {
-      // The same public schema keeps an exact fixed route without the plugin.
-      failed |= check_commit(api, session, "womf", ' ', "我们");
-      failed |= check_commit(api, session, "gvyt", ' ', "鲑");
+      for (const char *key = "gvyt"; *key; ++key) api->process_key(session, *key, 0);
+      RIME_STRUCT(RimeContext, ctx);
+      char decision[128] = "";
+      if (!api->get_context(session, &ctx)) return 2;
+      api->get_property(session, "xhup_flow_decision", decision, sizeof(decision));
+      if (ctx.menu.num_candidates || decision[0]) {
+        fputs("FAIL unexpected independent candidates without Lua\n", stderr);
+        failed = 1;
+      }
+      api->free_context(&ctx);
+      api->clear_composition(session);
+      if (!failed) puts("PASS missing Lua cannot impersonate XHUP Flow");
     }
   }
   if (session) api->destroy_session(session);
