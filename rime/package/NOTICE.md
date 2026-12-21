@@ -4,7 +4,11 @@
 `xhup_flow.sources.tsv` 分发；项目源码与构建记录位于
 https://github.com/jacek4yang/rime-xhup-flow 。
 
-下方文件路径指便携 Rime ZIP；Trainer 安装包将相同字节的许可按来源放在
+下方文件路径指便携 Rime ZIP。Mint 输入法 DEB 将相同资源和许可放在
+`/usr/share/xhup-flow/ime/`，包内另附 `/usr/share/doc/xhup-flow-ime/copyright`。
+输入法安装向导和检测程序采用本项目许可，依赖由系统包管理器另行安装。
+
+Trainer 安装包将相同字节的许可按来源放在
 `licenses/<来源>/` 子目录，保留上游文件名，避免 Windows MSI 同名文件冲突。
 
 - 项目代码、方案配置和兼容字符编码来源：XHUP Flow 与

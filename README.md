@@ -1,10 +1,23 @@
 # XHUP Flow
 
-**XHUP Flow** 是一套基于标准 librime 的小鹤音形增强输入方案,外加配套的
-独立训练工具与手动安装教程。它在**冻结的静态肌肉记忆层**之上,提供连续组句与
-**纯本机**的学习能力。日常只选「小鹤音形」(`xhup_flow`)；原静态精确码菜单仍受保护，
-静态回归对照不属于生产包。
-当前能力与测试边界见 [运行时支持矩阵](docs/runtime-support-matrix.md)。
+**XHUP Flow** 是一套离线小鹤音形输入法。只选「XHUP Flow 小鹤音形」
+(`xhup_flow`)，就能在同一次输入里混用一级简码、双拼、三四键字码、
+词语简码和整句。中文候选统一经过联合解码，无需选择解码模式或安装 Trainer。
+
+## Linux Mint 22.3 x86_64 快速安装
+
+1. 从 [GitHub Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+   选择对应版本的 **`xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb`**。
+   核对 `SHA256SUMS.txt` 后双击，用系统软件包安装器确认依赖并授权。
+2. 从应用菜单打开 **XHUP Flow 输入法**。完成当前输入，再选择安装。
+   仅首次切换到 Fcitx5 时，按向导提示注销后重新登录，等待向导自动完成验证。
+3. 在试打框输入 `jqunihc` 再按空格，应得到“就是你好”。在其他应用用
+   Fcitx5 快捷键（通常是 Ctrl+空格）切换到中州韵。必要时按 F4 选择 XHUP Flow。
+
+向导仅配置当前账户，保留其他方案、快捷键和学习词库。系统自带 Lua 插件若
+缺少限额学习接口，界面会显示“学习暂停”，仍可正常联合输入。
+[安装、升级与回滚](docs/install-guide.zh-CN.md)涵盖旧版开关迁移和异常恢复。
+其他 Rime 前端可用 **`xhup-flow-rime-v3.0.0-rc.1.zip`** 便携包。
 
 早期发布的经典方案「小鹤音形·全码优先」(`xhup_fullcode`,冻结维护)已随
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
@@ -12,8 +25,8 @@ v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 
 ## 发布验收范围
 
-当前源码版本为 **2.1.0**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
-中实际发布的附件才是可下载构建。本次不继承 v2.0.0 的历史平台验收豁免。
+当前源码版本为 **3.0.0-rc.1**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+中实际发布的附件才是可下载构建。3.0 不沿用任何旧版平台豁免。
 
 RC 不等于全平台成熟正式版。正式发布必须对当前版本的准确安装包字节重新验收；
 每次构建的 `ACCEPTANCE.json` 明示实际状态，`UNVERIFIED` 始终表示尚未验证。
@@ -21,51 +34,20 @@ Linux 底层 librime 测试不能替代 Windows Weasel、macOS Squirrel、Androi
 Fcitx5-Rime 或完整 Linux 桌面体验验收。Windows/macOS 包未签名，macOS 未公证；
 请核对来源和 SHA-256，不要关闭系统防护。
 
-连续输入仍有已知回归和候选排名限制，见 [#150](https://github.com/jacek4yang/rime-xhup-flow/issues/150)、
-[#151](https://github.com/jacek4yang/rime-xhup-flow/issues/151)。
-Linux GTK 冷启动的控制键突发限制另见 [#219](https://github.com/jacek4yang/rime-xhup-flow/issues/219)。
-真实 GTK 首选仍会将 `nihcnzqu` 上屏为“你好耨去”，重复输入也存在误分词；
-这是[正式发布阻塞 #223](https://github.com/jacek4yang/rime-xhup-flow/issues/223)，
-不能以目标候选在列表深处可达代替首选质量通过。
-混合简码联合搜索的 [PR #215](https://github.com/jacek4yang/rime-xhup-flow/pull/215)
-尚未通过性能资格，仍在开发分支，不将实验结果当成本 RC 已交付能力。
-详见[发布资格策略](docs/runtime-qualified-release.md)与[运行时支持矩阵](docs/runtime-support-matrix.md)。
+[运行时支持矩阵](docs/runtime-support-matrix.md)列出验收环境与限制。
+连续输入、编辑、空格提交及冷启动控制键问题均需在实际前端复测。
+[发布资格策略](docs/runtime-qualified-release.md)说明正式版所需的独立凭据。
 
-## XHUP Flow 是什么?与普通小鹤/Rime 配置有何不同?
+## 输入与候选
 
-普通小鹤音形配置只提供固定的码表。XHUP Flow 在此之上做了四件事:
-
-1. **静态层(冻结)**:一级简码、生产字符全码(2/3/4 码)、固定词与
-   68,842 条 canonical v2 词语简码全部是**生成器按规范数据
-   确定性产出**的冻结层。v2 映射分为 65,909 条 PRIMARY 和 2,933 条
-   FIXED_FIRST,两者在同一静态 translator 中按显式 merged rank 排序;
-   v1.0.0 后不改动既有映射与菜单次序。
-2. **Flow 开放组句引擎**:完整 pinned 万象词汇层改善 exact 候选与分段
-   排名，逐字两键音码原语让词表外组合、单字、结构助词和语气字也能参与
-   组句。例如 `tiuici` 得到「提示词」，`enwojtdeveyhjqkeyile` 得到
-   「嗯我觉得这样就可以了」；组合保持活动直到显式上屏，无自动提交。
-3. **本地学习**:具备所需 Lua 学习接口时，上屏 Flow 组句会训练专用用户词典
-   `xhup_flow_user`，参与后续组句排序，并受持久更新配额限制。
-   缺少接口、存储异常或额度耗尽时，候选显示「学习暂停」及原因；输入仍可用，
-   但不能把只读降级当成学习成功。学习数据只存本机，无账号、无遥测、无云端。
-4. **简码提示(可选)**:装有 librime-lua 的环境里,全码输入时候选会
-   标注更短的简码(如 `uijm` → 时间 `~uij`,纯 ASCII 极简呈现),帮助边用边记;可在
-   方案开关中关闭。连续组词需要 librime-lua；缺少插件时仍用同一个方案，但只有固定候选，
-   安装修复插件后重新部署才能获得完整组词。
-
-候选优先级契约(由 runtime 审计逐码断言):
-
-```text
-冻结静态层(一级简码 / 单字全码 / 词语简码 / 固定词)
-  > 原生 Flow 候选(本地学习、开放组句、有界边界规划)
-    > 未完成尾码的前缀候选(保留活动输入，不自动提交)
-```
-
-全量门禁遍历 141,138 个静态 exact 码(干净 userdb 与学习后两种状态)，
-要求完整静态菜单是 Flow 菜单的同序前缀、top1 不变且无可见重复。
-唯一刻意例外是 `gvyt`：当「鲑」与完整词「规约」同时匹配时，
-「规约」优先，「鲑」仍可用原码选取。见[候选审计](docs/candidate-crowding-audit.md)。
-只有针对指定生成包完成该审计，才能报告该包通过；历史结果不自动适用于新 RC。
+- 输入 `jbzq` 后可以继续按 `u`，再按空格提交“进去”。输入 `nihcnzqu`
+  应提交“你好去”。选中一段时，尚未消费的尾键继续参与下一段输入。
+- 一级简码和 2,933 个 FIXED_FIRST 词语简码保留指定首选。其他候选综合词频、
+  形码、上下文与本机选择排序。例如 `gvyt` 首选“规约”，也能选择“鲑”。
+- 旧码表中的 197,719 个映射仍可按原码选择。全量回归按 141,138 个编码
+  检查完整跨度、选词提交、保护顺序和重复项，并保留名次变动清单。
+- 简码提示可在方案选项中关闭。缺少必要的 Lua 能力或损坏索引时，请修复或回滚。
+  学习可用性单独显示，输入数据留在本机。
 
 字符模型明确分层：`CoreStandardHanzi` 是 8,105 字规范语言学子集，
 `InputHanzi` 是当前 8,208 字生产输入域（随可审计编码证据扩展，不是新的
@@ -74,7 +56,7 @@ Unicode 硬上限）。小鹤官网/历史词典中有来源的
 `ogkx` / `onkx` / `enkx`，「诶」可用 `eiyu`。详见
 [data/xhup/README.md](data/xhup/README.md)。
 
-词语同样分层：100,000 条 hot 固定词只负责冻结静态体验；其余
+词语同样分层：100,000 条高频固定词保留原有码位；其余
 1,301,434 条通过校验的 pinned 万象 semantic entries 进入 secondary
 Flow 层，来源外文本仍可逐字或分段输入。连续整串的候选和名次还受
 歧义与有界分段影响，**不承诺任意整句都出现在候选头或成为首选**。
@@ -83,7 +65,7 @@ Flow 层，来源外文本仍可逐字或分段输入。连续整串的候选和
 
 | 组件 | 说明 |
 | --- | --- |
-| `xhup_flow` 方案 | 主方案: 2.0 智能化方案, 静态层 + 组句 + mandatory Lua 策略层 |
+| `xhup_flow` 方案 | 唯一中文输入方案，使用联合解码和本地词库 |
 | Trainer 训练器 | 独立桌面/Web/Android 练习应用:12 种模式、错题、统计、键位与进度备份；不安装或管理输入法 |
 | `xhup-cli` | 命令行:方案生成、运行环境与合同诊断 (doctor)、学习数据管理 |
 
@@ -111,10 +93,9 @@ Windows 可用 `Get-FileHash <文件> -Algorithm SHA256`；macOS 可用
 `shasum -a 256 <文件>`。版本未知请明确填“未知”，不要凭文件存在推断模块已加载。
 
 - [ ] **安装与部署**：按照手动教程备份原配置、复制方案、重新部署。
-  Rime 方案菜单只显示 XHUP Flow；原全局自定义项在独占期间被替换，
-  用户保存的首次备份应完整保留，其他方案和学习数据不应被删除或改写。
-- [ ] **真实 Lua 与仅固定码降级**：确认组词模块实际加载。无插件只能在同一方案使用固定候选，
-  不把固定候选当成组词通过；仓库保留独立的零 Lua 测试对照。
+  确认 XHUP Flow 可用，原有方案、热键和用户数据仍在。
+- [ ] **真实 Lua**：确认每次中文查询都产生新决策，检查所选结果及其跨度。
+  缺失模块的对照必须失败，修复后重新部署并复测。
 - [ ] **逐键输入与编辑**：测试 `jbzq` → `jbzqu`（“进去”），
   `nihcnz`（“你好”）、`nihcnzqu`（“你好去”）、
   `nihcnznihcnzqu`（“你好你好去”）。检查候选、未完成尾码、
@@ -137,7 +118,7 @@ Windows 可用 `Get-FileHash <文件> -Algorithm SHA256`；macOS 可用
 
 ## 安装
 
-请按[详细手动安装教程](docs/install-guide.zh-CN.md)操作，其中包含：
+请按[详细安装教程](docs/install-guide.zh-CN.md)操作，其中包含：
 
 - Windows PowerShell、macOS/Linux 下载及 SHA-256 校验命令；
 - Android 电脑下载、`adb devices`、指定设备、`adb install -r` 与故障处理；
@@ -145,14 +126,11 @@ Windows 可用 `Get-FileHash <文件> -Algorithm SHA256`；macOS 可用
 - 桌面 Rime 前端、首次备份、方案复制、更新、回退和卸载。
 
 **Trainer 只是训练器，不是系统输入法或安装器。** 不装 Rime 也能使用 Trainer；
-想在其他应用里打字，需要另装 Rime 前端并手动部署平台中立源包。
 训练进度备份与 `xhup_flow_user.userdb` 输入法学习数据彼此独立。
 
-源包包含 `default.custom.yaml`，会以独占配置替换原全局设置，
-默认只启用 `xhup_flow`。复制前必须将原文件备份到 Rime 用户目录外，
-更新时保留首次备份，卸载时恢复。不要删除其他方案、`rime.lua`、
-`user.yaml`、`installation.yaml`、`sync/` 或任何 `*.userdb`。
-词典 wrapper 只用于编译。旧静态版或四码预览条目如曾手工启用，见安装手册的安全升级说明。
+Mint 安装器按项合并 `default.custom.yaml`。手工安装便携包时先在用户目录外
+备份，已有共享配置时仅合并方案项，保留其他设置和学习数据。
+词典编译用的辅助文件无需出现在方案菜单。
 
 旧版 Trainer 若曾管理输入法文件，请先按手动教程核对并恢复原始配置备份；
 新 Trainer 不会接管、迁移或清理旧 Rime 安装。
@@ -166,8 +144,7 @@ Windows 可用 `Get-FileHash <文件> -Algorithm SHA256`；macOS 可用
 `context_ranker` 和 `user_memory` 均默认关闭；后者现为**会话记忆**，
 最多保留 512 项、每项 256 字节，关闭即清除，重启不保留。
 它们不控制原生学习。旧 `xhup_flow_user_model.tsv` 不读取、不改写，
-需要保留时请自行备份。联合搜索 `joint_decoder` 默认关闭，尚未通过独立排名
-与全量兼容门禁，不作为成熟连续组句能力发布。默认边界规划仍是结构启发式。
+需要保留时请自行备份。旧版 `joint_decoder` 选项已退役。
 详见 [Lua 支持范围](docs/lua-runtime.md)。
 
 ## 学习数据备份与恢复
@@ -180,7 +157,7 @@ Windows 可用 `Get-FileHash <文件> -Algorithm SHA256`；macOS 可用
 
 ## 更新与卸载
 
-输入方案由用户按[手动教程](docs/install-guide.zh-CN.md#7-更新回退和卸载)
+Mint 用户可在向导内回滚或卸载。便携包用户按[安装教程](docs/install-guide.zh-CN.md#7-更新回退和卸载)
 更新、回退或卸载，始终保留首次配置备份与输入法学习数据。
 Trainer 使用系统应用安装/卸载机制；更新前可在设置中导出训练进度，
 卸载应用不会替你删除 Rime 方案，删除应用数据也不会还原已删除的训练记录。
@@ -196,12 +173,10 @@ Trainer 使用系统应用安装/卸载机制；更新前可在设置中导出�
 
 ## 已知限制
 
-- librime 内置短语编码器为提交历史生成的学习词条码是 librime 内部
-  派生(确定但不可读作小鹤语义;与静态码位重合时动态候选恒排在静态
-  候选之后)。基于编码规则的确定性人读短语码属后续研究,不是 v1 阻塞。
+- 联合搜索有长度和计算量上限。复杂长句可能需要分段选择。
 - 学习导出/导入依赖 librime 官方 `rime_dict_manager`(发行包
   `librime-bin`);未安装时 CLI 会明确报错。
-- 各平台均由用户独立下载平台中立源包并手动安装；Android 通过前端公开文件入口导入。
+- 其他平台使用便携包，Android 通过前端公开文件入口导入。
 - Windows/macOS 桌面安装物在 CI 中未签名(SmartScreen/Gatekeeper 会
   提示;正式发布签名属人工发布决策)。
 
