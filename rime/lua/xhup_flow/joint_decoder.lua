@@ -700,26 +700,29 @@ function M.lexicon(raw, memory, aliases, reverse, lengths, score, shared, split_
   end, stats
 end
 
--- Native may synthesize an all-single two-character sentence before the
--- joint lattice. It is not an attested word just because both glyphs exist.
+-- An open two-character composition needs two actual character readings.
+-- A whole-word reverse hit also proves the surface. A suggested sentence
+-- alone cannot establish a split, especially across an incomplete tail.
 function M.attested_two_character(raw, text, reverse, memory)
   local chars = mixed.characters(text)
   if #chars ~= 2 then return true end
   if reverse:lookup(text):find("%S") then return true end
-  if #raw ~= 8 then return false end
-  for i, glyph in ipairs(chars) do
-    local code = raw:sub(4 * i - 3, 4 * i)
-    local found = false
+  local function verifies(code, glyph)
     memory:dict_lookup(code, false, 32)
     local visited = 0
     for item in memory:iter_dict() do
       visited = visited + 1
-      if item.text == glyph then found = true; break end
+      if item.text == glyph then return true end
       if visited == 32 then break end
     end
-    if not found then return false end
+    return false
   end
-  return true
+  for boundary = math.max(2, #raw - 4), math.min(4, #raw - 2) do
+    if verifies(raw:sub(1, boundary), chars[1]) and verifies(raw:sub(boundary + 1), chars[2]) then
+      return true
+    end
+  end
+  return false
 end
 
 local function native_entry(path)

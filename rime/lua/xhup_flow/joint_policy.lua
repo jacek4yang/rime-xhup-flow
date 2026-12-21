@@ -81,6 +81,26 @@ local function score(row, input, direct_word)
   return value
 end
 
+-- For a four-key character/word collision the primary lexical winner is
+-- stable even while the user selects other homographs. The remaining rows
+-- still respond to their own observed choices.
+local function protect_collision(input, rows, fixed)
+  if #input ~= 4 or fixed[input] then return end
+  local glyph, word
+  for _, row in ipairs(rows) do
+    local path = row.path
+    if path and path.node.count == 1 and path.node.finish == 4
+        and path.node.edge.source == "canonical" then
+      local value = adjust(row, input, true)
+      if row.glyph and row.exact == 1 then glyph = value end
+      if path.node.edge.word and (not word or value > word.value) then
+        word = { value = value, row = row }
+      end
+    end
+  end
+  if glyph and word and word.value > glyph then word.row.protected = true end
+end
+
 local function personalize(env, rows)
   local user = env.native.user_dict
   if not user then return end
@@ -215,6 +235,7 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
   for _, row in ipairs(rows) do
     if not row.removed then ranked[#ranked + 1] = row end
   end
+  protect_collision(input, ranked, env.fixed_first)
   personalize(env, ranked)
   for _, row in ipairs(ranked) do row.score = score(row, input:sub(1, row.finish - start), direct_words[row.finish]) end
   table.sort(ranked, before)
