@@ -54,7 +54,7 @@ v2.1.0 使用[公开披露的单次维护者决定](runtime-qualified-release.md
 2. RC 由 RC Release 工作流构建；正式版本先独立运行 Product Packaging，
    开启 `sign_android`、`arm64_default`。Windows/macOS 签名状态仍须如实记录。
 3. 打包完成时 `xhup-cli seal-build` 写入不可覆盖的 `BUILD-MANIFEST.json`
-   （schema 2）。固定清单为 8 个包和 SHA256SUMS、CANONICAL-SHA256SUMS、
+   （schema 2）。3.x 固定清单为 9 个包（输入法 DEB、通用 ZIP、七个 Trainer 包）和 SHA256SUMS、CANONICAL-SHA256SUMS、
    BUILD-INFO 三个元数据文件。每个文件必须存在、非空、非符号链接，字节 SHA-256 受约束。
 4. `xhup-cli init-acceptance` 重新核对实际封存目录，生成 schema 3 验收模板；
    所有平台初始为 UNVERIFIED，不读取旧验收记录。模板作为独立
@@ -69,7 +69,7 @@ v2.1.0 使用[公开披露的单次维护者决定](runtime-qualified-release.md
 ### schema 3 平台收据
 
 顶层保留 `version`、`source_commit`、`build_manifest_sha256`、完整 `artifacts`
-和四个平台的十二个检查项。正式版的 `accepted_rc` 仅记录同 core 的前序 RC，
+和四个平台的检查项（2.x 每平台十二项，3.x 每平台十五项）。正式版的 `accepted_rc` 仅记录同 core 的前序 RC，
 不代表其字节或平台验收可被继承。
 
 任何 PASS 平台收据必须有：

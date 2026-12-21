@@ -175,7 +175,7 @@ def generate(package, upstream, output, selected=None):
         )):
             f.write(f"{text}\t{code}\t{weight}\n")
     for name in ("xhup_four_key.schema.yaml", "xhup_four_extra.schema.yaml"):
-        (output / name).write_bytes((ROOT / "rime/preview" / name).read_bytes())
+        (output / name).write_bytes((ROOT / "tests/librime/history/four-key" / name).read_bytes())
     (output / "LICENSE.wanxiang.txt").write_bytes((upstream / "LICENSE").read_bytes())
     existing_texts = {text for text, _ in words}
     report = {

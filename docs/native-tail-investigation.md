@@ -1,5 +1,7 @@
 # Bounded native boundary planning
 
+> Historical evidence for earlier releases. For 3.x, see the [current runtime](lua-runtime.md) and [joint performance and quality targets](../tests/quality/joint-budgets.json).
+
 ## Default fallback policy
 
 The Flow schema has one native translation/learning provider, created by
