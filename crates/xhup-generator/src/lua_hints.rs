@@ -11,25 +11,52 @@ use crate::primary_shortcuts::canonical_primary_shortcut_entries;
 /// 简码提示数据产物文件名(生成器产出,相对包根)。
 pub const LUA_QUICK_HINT_DATA_FILENAME: &str = "lua/xhup_flow/data/quick_hints.lua";
 
-/// 生成简码提示数据模块文本(Lua table,词 → 最简码)。
-///
-/// 输出 UTF-8、LF、恰好一个末尾换行;确定性:词按 Unicode 标量升序,
-/// 与生成顺序无关。canonical 词只含 CJK 字符,无引号/反斜杠转义问题
-/// (生成时硬断言)。
+/// Each Lua translation can trigger a full VM collection. Store the immutable
+/// hints in 1024 packed strings, preserving both indexing and iteration. A
+/// plain search compares the entire delimited word even on a bucket collision.
 pub fn generate_lua_quick_hints_data() -> String {
-    let (best, _) = quick_hints_view_with_full_lens();
-    let mut out = String::new();
-    out.push_str("-- 由 xhup-generator 生成,勿手改\n");
-    out.push_str("-- canonical 简码映射的提示视图:词 → 最简码(严格短于全码)\n");
-    out.push_str("return {\n");
-    for (word, (shortcut, _)) in &best {
-        assert!(
-            !word.contains(['"', '\\']),
-            "canonical 词不应含引号/反斜杠: {word}"
-        );
-        out.push_str(&format!("  [\"{word}\"] = \"{shortcut}\",\n"));
+    use std::fmt::Write;
+
+    let mut buckets = vec![String::new(); 1024];
+    for (word, (shortcut, _)) in quick_hints_view_with_full_lens().0 {
+        let bytes = word.as_bytes();
+        assert!(bytes.len() >= 3 && !word.contains(['"', '\\', '|', ':', '\n']));
+        assert!(shortcut.bytes().all(|b| b.is_ascii_lowercase()));
+        let bucket = usize::from(bytes[1] % 16) * 64 + usize::from(bytes[2] % 64);
+        write!(buckets[bucket], "|{word}:{shortcut}").unwrap();
     }
-    out.push_str("}\n");
+    let mut out = String::from("local rows = {\n");
+    for bucket in buckets {
+        writeln!(out, "  \"{bucket}|\",").unwrap();
+    }
+    out.push_str(
+        r#"}
+local function get(_, word)
+  if type(word) ~= "string" or #word < 3 then return nil end
+  local a, b = word:byte(2, 3)
+  local row = rows[a % 16 * 64 + b % 64 + 1]
+  local _, last = row:find("|" .. word .. ":", 1, true)
+  if last then return row:sub(last + 1, row:find("|", last + 1, true) - 1) end
+end
+local function all()
+  local i, pos = 1, 1
+  return function()
+    while rows[i] do
+      local row = rows[i]
+      local stop = row:find("|", pos + 1, true)
+      if stop then
+        local start = pos + 1
+        local split = row:find(":", start, true)
+        pos = stop
+        return row:sub(start, split - 1), row:sub(split + 1, stop - 1)
+      end
+      i, pos = i + 1, 1
+    end
+  end
+end
+return setmetatable({}, { __index = get, __pairs = all })
+"#,
+    );
     out
 }
 
@@ -118,10 +145,14 @@ mod tests {
     fn data_carries_known_shortcuts() {
         let data = generate_lua_quick_hints_data();
         // 时间 的 canonical v2 FIXED_FIRST 简码 uij(3 键 < 全码 uijm 4 键)。
-        assert!(data.contains("[\"时间\"] = \"uij\""), "应含 时间 → uij");
+        assert!(data.contains("|时间:uij|"), "应含 时间 → uij");
         // 全码桶检查:每条提示码都严格短于对应全码由生成逻辑保证;
         // 抽查条数与层规模一致(三层合计去重后 ≥ 各层最小值)。
-        let entries = data.matches("] = \"").count();
+        let entries = data
+            .lines()
+            .filter(|s| s.starts_with("  \"|"))
+            .map(|s| s.matches(':').count())
+            .sum::<usize>();
         assert!(entries > 40_000, "提示视图应覆盖简码词主体,实际 {entries}");
     }
 
@@ -132,19 +163,18 @@ mod tests {
             .iter()
             .map(|e| (e.word().to_string(), e.code().len()))
             .collect();
+        let mut unpacked = std::collections::BTreeMap::new();
         for line in generate_lua_quick_hints_data().lines() {
-            let Some(rest) = line.trim().strip_prefix("[\"") else {
+            let Some(row) = line.trim().strip_prefix('"') else {
                 continue;
             };
-            let (word, rest) = rest.split_once("\"] = \"").expect("行格式");
-            let hint = rest.strip_suffix("\",").expect("行尾");
-            let full_len = words
-                .get(word)
-                .unwrap_or_else(|| panic!("提示词应在词词典: {word}"));
-            assert!(
-                hint.chars().count() < *full_len,
-                "{word} 的提示码 {hint} 必须严格短于全码({full_len} 键)"
-            );
+            let row = row.strip_suffix("\",").expect("complete bucket");
+            for pair in row.split('|').filter(|s| !s.is_empty()) {
+                let (word, hint) = pair.split_once(':').expect("complete hint");
+                assert!(hint.len() < words[word]);
+                assert!(unpacked.insert(word.to_owned(), hint.to_owned()).is_none());
+            }
         }
+        assert_eq!(unpacked, lua_hints_view());
     }
 }

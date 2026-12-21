@@ -27,13 +27,23 @@ cp -a "$before" "$work/before"
 cp -a "$after" "$work/after"
 # shellcheck disable=SC2207
 flags=($(pkg-config --cflags --libs rime))
-cc -std=c11 -O2 -Wall -Wextra -Werror "$here/../librime/runtime_chinese_scale.c" \
-  "${flags[@]}" -ldl -o "$work/replay"
+build_replay() {
+  cc -std=c11 -O2 -Wall -Wextra -Werror -c "$here/../librime/$1.c" \
+    $(pkg-config --cflags rime) -o "$work/$2.o"
+  c++ -std=c++17 -O2 -Wall -Wextra -Werror "$here/../librime/candidate_match.cc" \
+    "$work/$2.o" "${flags[@]}" -ldl -o "$work/$2"
+}
+build_replay runtime_chinese_scale production
+if [[ $(sha256sum "$before/xhup_flow.runtime-manifest.json" | cut -d ' ' -f1) == 477114bb22aa355e06677cbbb4dfe31b7cf6443e966dbde3a1dcdb570ab4d64f ]]; then
+  build_replay history/v210_scale historical
+fi
 export XHUP_LUA_LIBRARY="$plugin"
 for side in before after; do
   (
+    executable=production
+    if [[ $side == before && -x $work/historical ]]; then executable=historical; fi
     for corpus in gsdsimp hk; do
-      "$work/replay" "$work/$side" "$shared" "$prepared/$corpus.tsv" \
+      "$work/$executable" "$work/$side" "$shared" "$prepared/$corpus.tsv" "$out/$side-$corpus.deep" \
         >"$out/$side-$corpus.tsv" 2>"$out/$side-$corpus.log"
     done
   ) &

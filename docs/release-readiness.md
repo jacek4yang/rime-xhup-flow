@@ -203,7 +203,7 @@ Cargo 使用隔离 target;配额失败后还将 TMPDIR 指向磁盘隔离目录,
 ## 当前平台验收
 
 - 当前正式发布使用 schema 3 收据；v2.0.0 的历史 JSON 保留但不能晋升为新证据。
-- 四平台 × 12 检查项，全部 PASS 才可正式发布；不接受 N/A 或平台待验豁免。
+- 3.x 记录四平台各 15 项，至少一个平台全部 PASS。其余平台保留未验证项。
 - PASS 的版本、源码 SHA、BUILD-MANIFEST 摘要必须由每个平台的 `tested_build`
   再次明确绑定，并提供实际前端/运行时、证据和有效 UTC 时间。
 - RC 当前构建的新收据初始全部 UNVERIFIED，不复制旧 PASS。
@@ -224,7 +224,7 @@ Cargo 使用隔离 target;配额失败后还将 TMPDIR 指向磁盘隔离目录,
 2. 正式版统一升级全部源码版本，独立运行 Product Packaging，开启 Android
    签名与 ARM64 主包。生成当前版本 BuildManifest schema 2 及全新待验模板。
 3. 对正式包准确字节重新验收，取得同源 CI、Full Regression 和独立打包证明，
-   提交 schema 3 平台收据及 `full-platform-rebuilt-release-v1` 资格记录。
+   提交 schema 3 平台收据及 `one-platform-rebuilt-release-v1` 资格记录。
 4. 发布工作流传入目标 `version` 和 `package_run`；只核验这些已受验字节，
    不下载旧 RC 安装包替代、不在验收后再次重建。tag 指向实际构建源码。
 5. 全部门禁通过后创建草稿，再核对资产、版本、签名状态、已知限制及下载哈希。
@@ -237,4 +237,4 @@ Cargo 使用隔离 target;配额失败后还将 TMPDIR 指向磁盘隔离目录,
 | 自动化验证(CI) | 词典/映射/学习/打包/升级语义 | Full Regression、迁移 fixture、来源篡改拒绝测试 |
 | 真机验证(人工) | 当前包部署 + 输入手感 + 前端交互 | schema 3 平台收据及其证据 |
 | 已知限制 | 逐项评估，不能自动豁免 | 当前版本真实记录 |
-| 发布阻塞 | 缺一不可发布 | UNVERIFIED/FAIL 的平台验收项 |
+| 发布阻塞 | 缺一不可发布 | 无完整通过的平台、任一 FAIL、N/A 或缺少证据 |

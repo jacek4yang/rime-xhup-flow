@@ -1,5 +1,7 @@
 # Joint decoder paired performance qualification (2026-10-25)
 
+> Historical evidence for earlier releases. For 3.x, see the [current runtime](lua-runtime.md) and [joint performance and quality targets](../tests/quality/joint-budgets.json).
+
 Paired native-API measurement of the bounded joint decoder ON (candidate)
 versus OFF (baseline). Methodology matches issue #225: 5 alternating AB/BA
 pairs x 10 repetitions per side, CPU pinned to core 0 and core 8, learning

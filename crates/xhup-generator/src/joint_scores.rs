@@ -91,6 +91,19 @@ pub(crate) fn generate(flow: &str) -> Result<(String, String), LuaBuildError> {
     )
     .unwrap();
     writeln!(out, "  context_pairs = {},", pairs.len()).unwrap();
+    // The policy must distinguish deliberately assigned first choices
+    // from ordinary homographs. Bind this projection to the model identity.
+    out.push_str("  fixed_first = {\n");
+    for entry in crate::fixed_first_shortcuts::canonical_fixed_first_shortcut_entries() {
+        writeln!(
+            out,
+            "    [\"{}\"] = \"{}\",",
+            entry.shortcut_code(),
+            entry.word()
+        )
+        .unwrap();
+    }
+    out.push_str("  },\n");
     // Packed projections: "\003 key \002 item \001 item ..." sections. The
     // runtime decodes a row lazily on first access and memoizes it; values
     // are identical to the historical table form. The packed form keeps the
@@ -116,10 +129,16 @@ pub(crate) fn generate(flow: &str) -> Result<(String, String), LuaBuildError> {
     }
     writeln!(out, "  characters_packed = \"{}\",", characters_packed).unwrap();
     let mut transitions_packed = String::new();
+    let mut previous = None;
     for (left, right, count) in pairs {
-        transitions_packed.push_str("\\003");
-        escaped(&mut transitions_packed, left);
-        transitions_packed.push_str("\\002");
+        // packed_row reads one section per key. All successors of the
+        // same predecessor must live in that section.
+        if previous != Some(left) {
+            transitions_packed.push_str("\\003");
+            escaped(&mut transitions_packed, left);
+            transitions_packed.push_str("\\002");
+            previous = Some(left);
+        }
         // Conservative, bounded count evidence, not a calibrated conditional
         // language probability. Parameters are fixed before new dev evaluation.
         escaped(&mut transitions_packed, right);

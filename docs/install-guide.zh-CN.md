@@ -1,7 +1,42 @@
-# XHUP Flow v2.0.0 手动安装指南
+# XHUP Flow v3.0.0-rc.1 安装与迁移指南
 
-> 本指南对应 v2.0.0 发布附件；正式发布前下载地址可能尚不可用。
+> 本指南对应 v3.0.0-rc.1 发布附件；正式发布前下载地址可能尚不可用。
 > 请以 Release 中实际附件、SHA-256 和验收范围为准。
+
+## Mint 22.3 x86_64 图形安装
+
+1. 打开 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)，
+   下载 **`xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb`** 和
+   `SHA256SUMS.txt`。在文件管理器中核对 SHA-256，或用第 2 节的校验方法。
+2. 双击 DEB，点「安装软件包」。系统会列出 Fcitx5、中州韵、Lua 等所需依赖。
+   确认后按系统提示授权，缺少依赖时需能访问发行版软件源。
+   此步骤只安装程序和资源，尚未改变任何账户的输入法设置。
+3. 打开应用菜单里的 **XHUP Flow 输入法**，完成其他应用中的输入。
+   点「安装或修复」。若看到「安装并选择 Fcitx5」，确认后按提示注销并重新登录。
+   向导会自动继续，等待显示「已验证联合解码」。勿用管理员身份运行向导。
+4. 在试打框输入 `jqunihc`，按空格得到“就是你好”。在文本编辑器里用
+   Fcitx5 快捷键（一般为 Ctrl+空格）切到中州韵，必要时按 F4 选
+   「XHUP Flow 小鹤音形」。输入 `nihcnzqu` 再按空格，应得到“你好去”。
+
+Mint 系统自带 Lua 插件可能显示「学习暂停」和 `bounded_api_unavailable`。
+这是持久学习接口缺失。既有词库保留，联合解码继续工作。
+如果一直没有中文候选或提示索引异常，请用软件包管理器修复
+`fcitx5-rime` 和 `librime-plugin-lua`，再运行「安装或修复」。
+切勿把其他方案的候选当成修复成功。
+
+**升级与回滚。** 使用新 DEB 安装后再次打开向导。已有方案、热键、
+同步设置和词库会保留。安装器依据旧方案的开关名称迁移位置补丁，
+删除已退役的 `joint_decoder` 偏好。遇到无法识别的自定义文件，
+向导保留原文件并指出冲突。先在用户目录外备份并检查修改，
+不要靠删除用户目录解决。安装中断后再打开向导，按提示恢复并重试。
+
+如要撤销，重新打开向导，选择「回滚」。如要卸载，先在每个已启用
+的账户选择「为我卸载」，再用系统软件管理器移除 `xhup-flow-ime`。
+若还原了登录设置，注销并重新登录。用户词库不会被卸载。
+私有备份默认保存在 `~/.local/state/xhup-flow`，如已设置
+`XDG_STATE_HOME` 则用其中的 `xhup-flow`。不要公开备份。
+
+以下是其他平台、便携包和可选 Trainer 的说明。Mint 图形安装到此结束。
 
 ## 1. 先选需要安装的部分
 
@@ -11,20 +46,21 @@
 
 Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练记录和 Rime 的学习词库是两份独立数据。
 
-下载入口：[v2.0.0 Release](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v2.0.0)。
+下载入口：[v3.0.0-rc.1 Release](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0-rc.1)。
 在该页的 Assets 里选附件，不要把 GitHub 自动提供的 `Source code (zip)` 当作可直接部署的 Rime 包。
 
 | 用途 | 附件文件名 |
 | --- | --- |
-| 所有平台的 Rime 方案 | `xhup-flow-rime-v2.0.0-rc.3.zip` |
-| Android ARM64 Trainer | `xhup-flow-trainer-v2.0.0-rc.3-android-arm64.apk` |
-| Android 多架构 Trainer | `xhup-flow-trainer-v2.0.0-rc.3-android-universal.apk` |
-| Windows x64 Trainer，二选一 | `xhup-flow-trainer-v2.0.0-rc.3-windows-x64-setup.exe` 或 `xhup-flow-trainer-v2.0.0-rc.3-windows-x64.msi` |
-| macOS 通用 Trainer | `xhup-flow-trainer-v2.0.0-rc.3-macos-universal.dmg` |
-| Debian/Ubuntu x64 Trainer | `xhup-flow-trainer-v2.0.0-rc.3-linux-amd64.deb` |
-| Fedora/RPM x64 Trainer | `xhup-flow-trainer-v2.0.0-rc.3-linux-x86_64.rpm` |
+| Mint 22.3 x86_64 输入法安装器 | `xhup-flow-input-method-v3.0.0-rc.1-linux-mint-22.3-amd64.deb` |
+| 所有平台的 Rime 便携方案 | `xhup-flow-rime-v3.0.0-rc.1.zip` |
+| Android ARM64 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-android-arm64.apk` |
+| Android 多架构 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-android-universal.apk` |
+| Windows x64 Trainer，二选一 | `xhup-flow-trainer-v3.0.0-rc.1-windows-x64-setup.exe` 或 `xhup-flow-trainer-v3.0.0-rc.1-windows-x64.msi` |
+| macOS 通用 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-macos-universal.dmg` |
+| Debian/Ubuntu x64 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-linux-amd64.deb` |
+| Fedora/RPM x64 Trainer | `xhup-flow-trainer-v3.0.0-rc.1-linux-x86_64.rpm` |
 
-同时下载 `SHA256SUMS.txt`。若稳定版沿用 RC 附件字节，文件名及应用内部版本保留 RC 标记是预期行为；以本次 Release 的说明与哈希为准。
+同时下载 `SHA256SUMS.txt`。版本、标签和文件名应相符。正式版独立构建并重新验收。
 
 **验收边界**：底层运行时资格不代表用户平台已经通过实际输入法验收。Windows、macOS、Android 的人工安装和输入测试仍以该 Release 的 `ACCEPTANCE.json` 为准，`UNVERIFIED` 表示未验。Windows/macOS Trainer 未签名，macOS 未公证。遇到系统安全拦截时先核对来源、哈希和发布说明；本文不要求关闭 SmartScreen、Gatekeeper 或 Play Protect。
 
@@ -34,13 +70,13 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 
 ### Windows：PowerShell
 
-打开普通 PowerShell，按块复制。这里使用 `$HOME\Downloads\XHUP-v2.0.0`，不需要管理员权限。
+打开普通 PowerShell，按块复制。这里使用 `$HOME\Downloads\XHUP-v3.0.0-rc.1`，不需要管理员权限。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$AssetVersion = '2.0.0-rc.3'
-$Base = 'https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v2.0.0'
-$Work = Join-Path $HOME 'Downloads\XHUP-v2.0.0'
+$AssetVersion = '3.0.0-rc.1'
+$Base = 'https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0-rc.1'
+$Work = Join-Path $HOME 'Downloads\XHUP-v3.0.0-rc.1'
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 Set-Location $Work
 Invoke-WebRequest "$Base/SHA256SUMS.txt" -OutFile 'SHA256SUMS.txt'
@@ -65,10 +101,10 @@ Get-XhupAsset $RimeZip
 ### macOS / Linux：终端
 
 ```sh
-ASSET_VERSION='2.0.0-rc.3'
-BASE='https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v2.0.0'
-mkdir -p "$HOME/Downloads/XHUP-v2.0.0"
-cd "$HOME/Downloads/XHUP-v2.0.0" || exit
+ASSET_VERSION='3.0.0-rc.1'
+BASE='https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0-rc.1'
+mkdir -p "$HOME/Downloads/XHUP-v3.0.0-rc.1"
+cd "$HOME/Downloads/XHUP-v3.0.0-rc.1" || exit
 curl -fL --retry 3 "$BASE/SHA256SUMS.txt" -o SHA256SUMS.txt || exit 1
 
 download_xhup() (
@@ -221,8 +257,8 @@ macOS/Linux：
 1. 暂时切到另一个键盘，确保没有正在部署或编辑 Rime 文件。
 2. 在 Fcitx5 的 Rime 配置中打开“用户数据目录 / User data dir”。系统文件管理器会打开应用数据入口；进入 `data/rime`。也可通过系统文件管理器 DocumentsUI 的侧栏选择“小企鹅输入法5 / Fcitx 5 for Android”。这一官方入口不需要 root，见 [Fcitx5 FAQ](https://fcitx5-android.github.io/faq/)及[官方 Rime 目录入口实现](https://github.com/fcitx5-android/fcitx5-android/blob/master/app/src/main/java/org/fcitx/fcitx5/android/ui/main/settings/PreferenceScreenFactory.kt)。
 3. **在 `data/rime` 之外备份整个 Rime 目录**。另外把原 `default.custom.yaml` 单独保存到例如 `Documents/XHUP-Backups/android-first/`；若不存在，记录“首次安装前不存在”。确认备份可打开。以后更新一直保留这份首次备份，不得用本包配置覆盖它。学习数据库若仍被输入法使用，直接复制不保证一致性；需要保留学习数据时，另按前端支持的导出/备份流程保存，不要把活动数据库的副本当作已验证快照。
-4. 打开 `Download/rime-package`，复制全部 `.yaml`、`xhup_flow.sources.tsv` 和 `lua/xhup_flow/` 到 `data/rime`，保留相对目录结构。最终应直接看到 `data/rime/default.custom.yaml`、`data/rime/xhup_flow.schema.yaml`、`data/rime/lua/xhup_flow/init.lua`，不要多套一层 `rime-package` 文件夹。
-5. 系统提示重名时，只替换本包对应文件，合并到已有 `lua` 目录；不要删除整个 `lua` 或 Rime 目录。阅读下节的 `default.custom.yaml` 替换影响后再确认。`INSTALL.md`、`NOTICE.md`、`licenses/` 留在下载/备份处，再分发时须保留。
+4. 打开 `Download/rime-package`，复制 `xhup_flow*.yaml`、`xhup_flow.sources.tsv`、`xhup_flow.runtime-manifest.json` 和 `lua/xhup_flow/` 到 `data/rime`，保留相对目录结构。按第 6.1 节合并方案项，最终应直接看到 `data/rime/default.custom.yaml`、`data/rime/xhup_flow.schema.yaml`、`data/rime/lua/xhup_flow/init.lua`，不要多套一层 `rime-package` 文件夹。
+5. 系统提示重名时，只替换本包对应文件，合并到已有 `lua` 目录；不要删除整个 `lua` 或 Rime 目录。不要覆盖已有 `default.custom.yaml`。`INSTALL.md`、`NOTICE.md`、`licenses/` 留在下载/备份处，再分发时须保留。
 6. 切回 Fcitx5 的 Rime，在键盘状态/方案菜单中执行“部署 / Deploy”，等待完成，再检查 Rime 方案列表。菜单位置随 Fcitx5 版本变化；“同步 / Synchronize”不是部署。部署动作来源见 [fcitx5-rime 官方实现](https://github.com/fcitx/fcitx5-rime/blob/master/src/rimeengine.cpp)。
 
 **不要把这个 ZIP 交给 Fcitx5 的“导入用户数据”功能。** 那是带元数据的完整应用备份恢复，会覆盖设置和输入历史；普通 Rime 源包不符合此格式。见[官方恢复格式实现](https://github.com/fcitx5-android/fcitx5-android/blob/master/app/src/main/java/org/fcitx/fcitx5/android/data/UserDataManager.kt)。
@@ -275,9 +311,22 @@ sudo dnf install "./$FILE"
 
 ## 6. 桌面：手工备份、安装 Rime 源包
 
-### 6.1 替换前必须知道
+### 6.1 只合并所需的方案项
 
-本包的 `default.custom.yaml` 会替换整个同名文件：Rime 的方案列表变为只显示 `xhup_flow`，原文件中的快捷键等其他全局自定义项也会被替代。其他方案文件、系统键盘和用户学习数据不应被删除。
+以下脚本只复制本方案文件。备份后、部署前，在 Rime 方案管理界面勾选
+「XHUP Flow 小鹤音形」，保留原方案。若前端没有管理界面，可在
+`default.custom.yaml` 中现有的 `patch/schema_list` 下只增加一行
+`- schema: xhup_flow`。未自定义列表时使用追加语法，已有 `patch` 时
+合并到同一个节点，已有 `schema_list/+` 时只添加一项。
+
+```yaml
+patch:
+  "schema_list/+":
+    - schema: xhup_flow
+```
+
+便携包中的 `default.custom.yaml` 是只显示 XHUP Flow 的独立配置样例。
+已有用户配置时勿用它覆盖共享文件。
 
 **以下复制脚本只用于第一次手工安装。** 先在前端中确认实际用户目录，再暂时退出输入法/暂停部署。自定义路径、便携版或 Flatpak 路径不同，不要照抄默认位置。用户目录依据 [Rime 官方说明](https://github.com/rime/home/wiki/RimeWithSchemata)。
 
@@ -306,13 +355,14 @@ if (Test-Path "$Rime\default.custom.yaml") {
     }
 } else { Set-Content "$Backup\original-was-absent.txt" 'default.custom.yaml was absent' }
 New-Item -ItemType Directory -Force -Path "$Rime\lua\xhup_flow" | Out-Null
-Copy-Item "$Src\*.yaml" $Rime -Force
+Copy-Item "$Src\xhup_flow*.yaml" $Rime -Force
 Copy-Item "$Src\xhup_flow.sources.tsv" $Rime -Force
+Copy-Item "$Src\xhup_flow.runtime-manifest.json" $Rime -Force
 Copy-Item "$Src\lua\xhup_flow\*" "$Rime\lua\xhup_flow\" -Recurse -Force
 Write-Host "首次备份保存在：$Backup"
 ```
 
-重新启动前端，在小狼毫菜单或开始菜单的“小狼毫 → 重新部署”操作。若需要命令行，先通过前端“程序文件夹”找到实际的 `WeaselDeployer.exe`，再执行 `& '实际完整路径\WeaselDeployer.exe' /deploy`；不要猜测安装版本目录。该参数见[小狼毫官方安装器](https://github.com/rime/weasel/blob/master/output/install.nsi)。
+按第 6.1 节合并方案项，重新启动前端，在小狼毫菜单或开始菜单的“小狼毫 → 重新部署”操作。若需要命令行，先通过前端“程序文件夹”找到实际的 `WeaselDeployer.exe`，再执行 `& '实际完整路径\WeaselDeployer.exe' /deploy`；不要猜测安装版本目录。该参数见[小狼毫官方安装器](https://github.com/rime/weasel/blob/master/output/install.nsi)。
 
 ### 6.3 macOS / Linux，首次手工安装
 
@@ -347,13 +397,13 @@ RIME="$HOME/Library/Rime"; BACKUP="$HOME/XHUP-Backups/squirrel-first"
         printf '%s\n' 'default.custom.yaml was absent' > "$BACKUP/original-was-absent.txt"
     fi
     mkdir -p "$RIME/lua/xhup_flow"
-    cp "$SRC/"*.yaml "$SRC/xhup_flow.sources.tsv" "$RIME/"
+    cp "$SRC/"xhup_flow*.yaml "$SRC/xhup_flow.sources.tsv" "$SRC/xhup_flow.runtime-manifest.json" "$RIME/"
     cp -R "$SRC/lua/xhup_flow/." "$RIME/lua/xhup_flow/"
     printf '首次备份保存在：%s\n' "$BACKUP"
 )
 ```
 
-重新启动前端。鼠须管用菜单“重新部署”，或在鼠须管运行时执行官方支持的命令：
+按第 6.1 节合并方案项，重新启动前端。鼠须管用菜单“重新部署”，或在鼠须管运行时执行官方支持的命令：
 
 ```sh
 "/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel" --reload
@@ -363,19 +413,30 @@ RIME="$HOME/Library/Rime"; BACKUP="$HOME/XHUP-Backups/squirrel-first"
 
 ## 7. 更新、回退和卸载
 
+### 从 v2.x 迁移便携包
+
+仅移除退役的 `xhup_flow_static`、`xhup_four_key`、`xhup_fullcode`
+方案项，保留其他方案。不要删除 `user.yaml`、同步设置和词库。
+旧 `joint_decoder` 开关已移除，保存的开关值不再生效。
+升级前检查 `xhup_flow.custom.yaml` 的位置补丁。若旧列表第 5 项
+（下标 4）确为 `joint_decoder`，删除它的 `switches/@4/reset`，
+旧下标 5、6、7 分别按名称迁移到 4、5、6。
+新版下标 4 是调试注释，切勿沿用旧位置盲目覆盖。
+自定义顺序不明时保留备份，先还原能识别的旧设置。
+
 ### 方案更新
 
 1. 保留首次 `default.custom.yaml` 备份及“原来不存在”的记录，升级时不能覆盖。
 2. 退出输入法，再在另一个带日期的目录备份当前配置和本方案文件；需要备份学习库时，确保输入法已停止使用数据库。
 3. 下载并校验新 Rime ZIP，解压到新目录，核对当前 `default.custom.yaml`。安装后若有手工修改，先保留并处理冲突，不要无条件覆盖。
-4. 更新包内对应的 YAML、`xhup_flow.sources.tsv` 和 `lua/xhup_flow/`；保留其他方案、`rime.lua`、`user.yaml`、`installation.yaml`、`sync/` 和任何 `*.userdb`。
+4. 仅更新 `xhup_flow*.yaml`、`xhup_flow.sources.tsv`、`xhup_flow.runtime-manifest.json` 和 `lua/xhup_flow/`；保留其他方案、`rime.lua`、`user.yaml`、`installation.yaml`、`sync/` 和任何 `*.userdb`。
 5. 重新部署，执行下节实测。需要退回上一个 XHUP 版本时，只恢复该版本的方案文件，再部署；不要顺带回滚整个 Rime 用户目录，以免覆盖新学习的数据。
 
-### 退出独占配置或卸载方案
+### 卸载便携方案
 
 1. 暂时切到其他键盘，停止部署，先备份当前文件。若安装后改过 `default.custom.yaml`，先保留这些新改动。
-2. 恢复首次备份的原 `default.custom.yaml`；首次记录为不存在时，移走本包安装的同名文件。首次备份缺失时先停止，不要猜测原配置。
-3. 想完整卸载时，只移走已确认属于本包的 `xhup_flow*.schema.yaml`、`xhup_flow*.dict.yaml`、`xhup_flow.sources.tsv` 和 `lua/xhup_flow/`。不要使用 `rm -rf Rime` 或删除整个 `lua/`；不要删除 `xhup_flow_user.userdb`。可把这些文件先移入备份目录，确认恢复成功后再自行决定是否删除。
+2. 在方案列表里只取消 `xhup_flow`，保留原有条目和后续修改。若以前曾用旧版独占配置覆盖全局文件，核对首次备份与后续改动再还原。
+3. 想完整卸载时，只移走已确认属于本包的 `xhup_flow*.schema.yaml`、`xhup_flow*.dict.yaml`、`xhup_flow.sources.tsv`、`xhup_flow.runtime-manifest.json` 和 `lua/xhup_flow/`。不要使用 `rm -rf Rime` 或删除整个 `lua/`；不要删除 `xhup_flow_user.userdb`。可把这些文件先移入备份目录，确认恢复成功后再自行决定是否删除。
 4. 重新部署，检查原有方案恢复。Android 同样通过 Fcitx5 的系统文件入口操作。
 
 ### Trainer 卸载
@@ -384,16 +445,11 @@ Trainer 与输入方案独立。若要删除训练应用，先按应用实际支
 
 ## 8. 安装后亲自检查
 
-- 在普通文本编辑器中切到 Rime，方案列表应只有「小鹤音形」(`xhup_flow`)。静态对照不随包分发；词典 wrapper 不是输入方案。
+- 在普通文本编辑器中切到 Rime，方案列表应包含「XHUP Flow 小鹤音形」(`xhup_flow`)。静态对照不随包分发；词典 wrapper 不是输入方案。
 - 确认不是英文模式，输入 `uijm` 检查“时间”，并测试 `tiuici`、连续组句、退格、候选选择及最终上屏。候选和文本都必须在真实编辑器中检查。
 - 主方案需要满足运行时合同的 `librime-lua`；插件“已安装”或文件存在不能证明所有 API 可用。出现 Lua 错误或“学习暂停”时记录原因，不算完整功能通过。
-- 如果升级后还能选到静态版、早期经典版或四码预览，先备份现有文件，仅把 `default.custom.yaml` 的 `patch/schema_list` 改成如下列表（其他设置保留），再重新部署。不要删除用户词库、旧方案文件或系统输入法。用 `buihys` 检查是否能选中「不常用」：
-
-```yaml
-patch:
-  schema_list:
-    - schema: xhup_flow
-```
+- 按空格验证 `q` → “去”、`dnirx` → “的你”、`jbzqu` → “进去”、
+  `nihcnznihcnzqu` → “你好你好去”。在输入过程中退格再补键，确认没有提前上屏或丢键。
 
 - 重新启动前端后再测一次。训练器启动成功、APK 安装成功、Rime 部署成功及实际输入/学习成功，是分别要检查的项目。
 - 报告问题时附 Release tag、附件名及 SHA-256、系统/前端版本、通过/失败/未测和最小公开复现。不要公开上传学习词库、首次配置备份或私人输入内容。

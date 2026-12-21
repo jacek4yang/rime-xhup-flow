@@ -54,7 +54,7 @@ impl Qualified {
             &self.fixture.manifest,
             &self.authorization,
             &Context {
-                version: "2.0.0",
+                version: &self.fixture.manifest.version,
                 source: SOURCE,
                 artifacts: &self.fixture.dir,
                 proofs: &self.proofs,
@@ -164,4 +164,63 @@ fn missing_and_malformed_proofs_fail_closed() {
         fs::write(f.proofs.join(name), b"{}").unwrap();
         assert!(!f.verify().is_empty());
     }
+}
+
+#[test]
+fn v3_requires_the_actual_rank_diff_and_complete_counts() {
+    let mut run = Qualified::new();
+    let dir = &run.fixture.dir;
+    for path in fs::read_dir(dir).unwrap() {
+        fs::remove_file(path.unwrap().path()).unwrap();
+    }
+    let version = "3.0.0";
+    let rc = "3.0.0-rc.1";
+    for name in provenance::payload_names(version) {
+        fs::write(dir.join(name), b"synthetic test only").unwrap();
+    }
+    provenance::seal(version, SOURCE, dir).unwrap();
+    let mut manifest = provenance::acceptance_template(version, SOURCE, dir).unwrap();
+    manifest.accepted_rc = Some(rc.into());
+    let digest = manifest.build_manifest_sha256.clone().unwrap();
+    for (entry, prior) in manifest
+        .platforms
+        .iter_mut()
+        .zip(&run.fixture.manifest.platforms)
+    {
+        entry.evidence.clone_from(&prior.evidence);
+        entry.runtime.clone_from(&prior.runtime);
+        entry.verified_at.clone_from(&prior.verified_at);
+        entry.frontend.clone_from(&prior.frontend);
+        entry.os.clone_from(&prior.os);
+        entry.tested_build = Some(TestedBuild {
+            version: version.into(),
+            source_commit: SOURCE.into(),
+            build_manifest_sha256: digest.clone(),
+        });
+        entry
+            .checks
+            .values_mut()
+            .for_each(|state| *state = CheckState::Pass);
+    }
+    run.fixture.manifest = manifest;
+    run.authorization.version = version.into();
+    run.authorization.accepted_rc = rc.into();
+    run.authorization.build_manifest_sha256 = digest;
+    assert!(!run.verify().is_empty(), "must reject v2 report");
+    let review = b"phase\tcode\ttext\tlegacy_rank\tjoint_rank\nclean\txy\tx\t1\t2\n";
+    run.mutate("coverage.json", |coverage| {
+        coverage["version"] = json!(2);
+        coverage["joint"] = json!({"mappings":197719, "protected":2959,
+            "changed":{"clean":1,"learned":0,"selected":0},
+            "rank_changes_sha256":provenance::digest(review)});
+    });
+    assert!(!run.verify().is_empty(), "must require actual review bytes");
+    fs::write(run.proofs.join("rank-changes.tsv"), review).unwrap();
+    let failures = run.verify();
+    assert!(failures.is_empty(), "{failures:?}");
+    fs::write(run.proofs.join("rank-changes.tsv"), b"forged").unwrap();
+    assert!(!run.verify().is_empty());
+    fs::write(run.proofs.join("rank-changes.tsv"), review).unwrap();
+    run.mutate("coverage.json", |c| c["joint"]["protected"] = json!(2958));
+    assert!(!run.verify().is_empty());
 }

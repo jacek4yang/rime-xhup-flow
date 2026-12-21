@@ -44,12 +44,12 @@ int main(int argc, char **argv) {
       RIME_STRUCT(RimeCommit, early); char prior[TEXT]="";
       if(r->get_commit(s,&early)) {
         copy(prior,sizeof(prior),early.text);
-        check(!strcmp(prior,"你好你好"),"early commit contains only the selected prefix");
+        check(0,"partial prefix must never commit while the tail is live");
         r->free_commit(&early);
       }
       const char *raw=r->get_input(s);
       check(raw && *raw && raw[strlen(raw)-1]=='q',"pending q retained");
-      state=step(s,"pending-multiple-spaces",'u',"去",NULL);
+      state=step_from(strlen("nihcnznihcnz"), s,"pending-multiple-spaces",'u',"去",NULL);
       check(state.target_rank>=0,"tail completion after multi-space prefix");
       if(state.target_rank>=0) {
         check(r->select_candidate(s,state.target_rank),"completed pending tail selection accepted");

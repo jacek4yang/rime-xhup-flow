@@ -10,6 +10,7 @@ typedef struct {
   int text_rank, complete_rank;
   size_t start, end, complete_start, complete_end;
 } XhupCandidateMatch;
+int xhup_assign_input(RimeSessionId session, const char *keys);
 int xhup_candidate_match(RimeSessionId session, const char *text, size_t limit,
                          XhupCandidateMatch *result);
 #ifdef __cplusplus

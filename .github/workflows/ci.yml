@@ -75,7 +75,7 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
-            rpm
+            rpm python3-yaml
 
       - name: 规范读音上游独立重建（固定提交及 SHA256）
         run: |
@@ -262,13 +262,13 @@ jobs:
 
   librime:
     name: librime runtime smoke
-    # Keep the old-binding fallback reproducible alongside the pinned new binding.
+    # Verify stock read-only learning and the pinned learning API separately.
     runs-on: ubuntu-24.04
     # 轻量冒烟(#132):真实 librime 会话 + Lua 合同/单测/仿真 + 真实插件
     # Lua 审计 + 日常输入控制,全部分钟级。穷尽式审计(全静态等值 1.3M 项
     # 流程、rime_deployer --build 全量部署)已移至 full-regression.yml
     # (main push / nightly / 手动),不在 PR 关键路径上。
-    timeout-minutes: 40
+    timeout-minutes: 90
 
     steps:
       - name: 检出仓库
@@ -294,7 +294,7 @@ jobs:
             librime-dev \
             librime-bin \
             rime-prelude \
-            pkg-config
+            pkg-config python3-yaml
 
       - name: 原生学习快照所有权与历史迁移回归
         run: cargo test -p xhup-cli --locked --test learning_native -- --ignored
@@ -327,15 +327,25 @@ jobs:
         run: cargo build -p xhup-cli --locked
 
       # 冻结的历史 Static 仅作为测试对照；新包只提供 xhup_flow。
-      # 后续 exclusive schema 门禁独立验证主方案的无插件固定输入。
-      - name: 历史静态对照冒烟（无插件）
-        run: XHUP_SMOKE_STATIC_ONLY=1 tests/librime/run-runtime-smoke.sh /tmp/xhup-flow-package
+      # Missing Lua must not expose independent table output in the public scheme.
+      - name: Reject a missing plugin using the same clean-profile probe
+        run: tests/librime/run-missing-lua.sh /tmp/xhup-flow-package /tmp/absent-lua
+
+      - name: Historical table control in the absence of Lua
+        run: XHUP_SMOKE_HISTORY_ONLY=1 tests/librime/run-runtime-smoke.sh /tmp/xhup-flow-package
 
       - name: 安装 librime-lua 插件与 Lua 解释器
         run: |
           sudo apt-get install -y --no-install-recommends \
             librime-plugin-lua \
-            lua5.4
+            lua5.4 python3-yaml
+
+      - name: Verify the default joint path on the unmodified distribution plugin
+        run: |
+          tests/librime/run-default.sh /tmp/xhup-flow-package /tmp/xhup-default
+          tests/librime/run-faults.sh /tmp/xhup-default /tmp/xhup-faults
+          python3 tests/release/rime_archive.py verify /tmp/xhup-flow-package
+          python3 tests/release/test_linux_ime.py
 
       - name: 旧版 Lua 只读降级（真实输入、明确拒绝学习、重启无写入）
         run: XHUP_AUDIT_ONLY_REPLAY=1 XHUP_REPLAY_VERIFY_READONLY=1 tests/librime/run-flow-audit.sh /tmp/xhup-flow-package
@@ -350,7 +360,13 @@ jobs:
           test -n "$plugin"
           sudo install -m 755 /tmp/xhup-supported-lua/librime-lua.so "$plugin"
 
-      - name: librime session 冒烟(固定新版 Lua 环境的完整 Flow + Static)
+      - name: Exercise default decoding and exactly-once learning on the supported writer
+        run: |
+          tests/librime/run-default.sh /tmp/xhup-flow-package /tmp/xhup-writer-default
+          python3 tests/librime/run_joint_regression.py --deployed /tmp/xhup-writer-default/profile \
+            --shared-data-dir /usr/share/rime-data --cli target/debug/xhup-cli --output /tmp/xhup-learning
+
+      - name: Production joint session and historical reference on the supported plugin
         run: tests/librime/run-runtime-smoke.sh /tmp/xhup-flow-package
 
       - name: Lua 源码与生产模块行为回归、全量冻结提示映射

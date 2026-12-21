@@ -63,7 +63,9 @@ EOF
 
 rime_deployer --compile "$controls_dir/xhup_flow.schema.yaml" "$controls_dir" \
   "$SHARED_DATA_DIR" >/dev/null
-compile_dict_via_wrapper "$controls_dir" xhup_flow_fixed_first_shortcuts
+for dictionary in xhup_flow_user xhup_flow_alias_projection xhup_flow_fixed_first_shortcuts; do
+  compile_dict_via_wrapper "$controls_dir" "$dictionary"
+done
 
 cc $CFLAGS -o "$work/runtime_ime_controls" "$SCRIPT_DIR/runtime_ime_controls.c" \
   $(pkg-config --cflags --libs rime)

@@ -57,7 +57,7 @@ local function func(translation, env)
 
   for cand in translation:iter() do
     local hint_code = nil
-    if show_hint and (cand.type == "table" or cand.type == "user_table") then
+    if show_hint and (cand.type == "table" or cand.type == "user_table" or cand.type == "phrase") then
       hint_code = should_hint(input, cand.text, env.hints)
     end
 
@@ -69,7 +69,12 @@ local function func(translation, env)
       is_debug
     )
 
-    if new_comment ~= (orig_comment or "") then
+    if new_comment == "" and orig_comment and orig_comment ~= "" then
+      -- An empty shadow inherits the original comment on distribution
+      -- bindings. Clear the decoration on the genuine phrase instead.
+      cand.comment = ""
+      yield(cand)
+    elseif new_comment ~= (orig_comment or "") then
       yield(ShadowCandidate(cand, cand.type, cand.text, new_comment))
     else
       yield(cand)

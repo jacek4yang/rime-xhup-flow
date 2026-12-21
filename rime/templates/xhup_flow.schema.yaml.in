@@ -3,30 +3,16 @@
 ---
 schema:
   schema_id: xhup_flow
-  name: 小鹤音形
+  name: XHUP Flow 小鹤音形
   version: "{{VERSION}}"
   author:
     - XHUP Flow
-  # 单一原生 writer 与只读候选工厂使用同名规范词典/用户库。
-  # 只更改物理规范词典名；import 关系、音节空间和既有用户库保持不变。
-  # 旧 flow wrapper 源文件仍保留为拥有文件/手动研究入口,不在部署图中。
   dependencies:
     - xhup_flow_user
     - xhup_flow_alias_projection
   description: |
-    XHUP Flow 2.0 智能化双拼音形方案。本方案需要 librime-lua 运行时支持
-    (候选注释、有界原生边界规划与可选会话调序);在不支持或未启用 Lua 的
-    环境仍可使用固定码表，但连续组词需要可用的 librime-plugin-lua；
-    无需切换另一套 XHUP 方案;
-    当前版本提供 26 个一级简码字、core + attested 输入字符(二至四码)、
-    canonical v2 词语简码(别名,不替换完整码)、hot 固定词语与完整 pinned
-    secondary 词汇层；逐字两键原语保证词表外文本可参与组句;
-    一级简码只提供一键精确候选,不会自动上屏;
-    词语按逐字双拼两码拼接，二字词与四码单字碰撞时合法共存;
-    PRIMARY 与 FIXED_FIRST 同主词典候选按 canonical v2 merged rank
-    映射为唯一整数权重,不依赖文件导入顺序;
-    Flow 引擎提供开放连续组句与本地用户词学习(独立后续 translator,
-    严格排在全部静态候选之后;用户数据仅存本地)。
+    XHUP Flow 联合解码。一级简码、双拼、音形码、词语简码与整句可连续输入。
+    需要 librime-lua。若无法显示中文候选，请检查 Lua 插件并重新部署方案。
 
 switches:
   - name: ascii_mode
@@ -36,30 +22,15 @@ switches:
     states: [。，, ．，]
   - name: full_shape
     states: [半角, 全角]
-  # 简码提示(Lua quick_hint filter):开 = 候选注释追加 ~<简码>。
-  # librime-lua 缺失时该组件被跳过,开关无效果,输入行为不变。
   - name: quick_hint
     reset: 1
     states: [关闭提示, 简码提示]
-  # 预发布可在同一个方案内启用联合组句；性能门禁通过前不默认开启。
-  - name: joint_decoder
-    reset: 0
-    states: [原生组句, 联合组句]
-  # 候选注释调试模式:开 = 在注释中输出明确可信的元数据标签([S], [USR])。
   - name: debug_candidate_annotations
     reset: 0
     states: [常规注释, 调试注释]
-  # 有界上下文调序(§4.3):GA 冻结合同默认关闭(reset 0 = 严格透传,
-  # 与无此 filter 逐字节一致;#148 §1「实验运行时特性守护/默认关闭」)。
-  # 生产翻转是 RC 验收通过后的独立决策(与 user_memory 同轨);守护依据:
-  # 真实 librime-lua 插件审计覆盖默认关闭恒等、重复词有界提升、
-  # 静态强固定 rank-1 永不降位、OOV 可达、集合不删减);证据为
-  # commit_notifier 内存态,零持久化,证据不可用即恒等透传(安全降级)。
   - name: context_ranker
     reset: 0
     states: [关闭调序, 上下文调序]
-  # 可选会话计数:最多 512 项、每项 256 字节;关闭即清除,不读写 TSV。
-  # 持久化学习只由原生 xhup_flow_user 提供;此开关不控制原生学习。
   - name: user_memory
     reset: 0
     states: [关闭会话记忆, 会话记忆]
@@ -67,6 +38,7 @@ switches:
 engine:
   processors:
     - ascii_composer
+    - lua_processor@*xhup_flow.guard
     - key_binder
     - speller
     - punctuator
@@ -80,71 +52,33 @@ engine:
     - fallback_segmentor
   translators:
     - punct_translator
-    - table_translator
-    # 单一原生翻译/学习提供者;有界结构边界规划保留原生候选与原生学习身份。
     - lua_translator@*xhup_flow.native_tail
   filters:
-    # 候选注释与简码提示(xhup_flow mandatory Lua 运行时合同组件):
-    # 候选注释格式化并追加 ~<简码>,只追加不重排;缺失 librime-lua 时无法
-    # 提供完整 Flow 体验；此时本方案仍提供固定字词。
-    # 顺序约束:注解类 filter 必须在 uniquifier 之前(与 rime-ice 等
-    # 成熟方案一致)。实测(Ubuntu noble librime-lua git20230917):
-    # lua_filter 位于 uniquifier 之后时,其协程 translation 会把每个
-    # 菜单的末位候选额外回吐一次(uniquifier 按 text 去重,位于最后
-    # 可兜底消化该重复);次序颠倒不影响提示语义(每候选至多注解一次,
-    # 由本仓库 Lua 单测与 runtime 审计共同断言)。
     - lua_filter@*xhup_flow.quick_hint
-    # 有界上下文调序(§4.3):默认由 context_ranker 开关关闭(纯透传);
-    # 位于 uniquifier 之前(与 quick_hint 同序约束,由 uniquifier 兜底
-    # 消化 lua_filter 协程 translation 的末位重复)。
-    - lua_filter@*xhup_flow.context_ranker
-    # 会话内有界证据观察,不参与候选排序;无文件读写。
     - lua_filter@*xhup_flow.user_memory
-    # A reviewed four-key homograph exception, not a generic rare-character filter.
-    - lua_filter@*xhup_flow.prefer_exact_word
-    - lua_filter@*xhup_flow.full_span
+    # Guard against duplicate final yields in older Lua filter bindings.
     - uniquifier
 
 speller:
   alphabet: zyxwvutsrqponmlkjihgfedcba
 
-# primary translator:全部 canonical 静态层(PRIMARY + FIXED_FIRST +
-# baseline)。同码次序由 merged_ranking 唯一整数权重表达;禁用 userdb,
-# 静态顺序不受学习影响。initial_quality 只隔离后续 Flow/learn translator。
+# The deployer needs the top-level dictionary. Only the joint policy reads it.
 translator:
   dictionary: xhup_flow
   enable_completion: false
   enable_sentence: false
   enable_user_dict: false
-  initial_quality: 1000000
 
-# Flow translator:连续组句 + 句子词条学习。专用组句词典
-# xhup_flow_flow 包含 hot/extended 词条与逐字两键音码原语:词汇证据
-# 改善排名，单字确保词表外组合与语气字路径不中断。携带共享用户词典
-# xhup_flow_user(句子候选属于用户词典语言,提交时 Memorize 学习
-# 其词条元素);initial_quality 100 与 primary 的 1000000 质量栅栏保证
-# 开放候选位于全部静态候选之后。
-# completion 只负责原生字典预测,不保证「已解码前缀 + 未完成尾码」。
-# #150/#151 由 native_tail 有界原生查询保留前缀及末段替代边界,
-# full_span 在去重前保留完整跨度。结构规划按最少词边选择边界,
-# 不伪造词频;词边、候选与学习均来自原生提供者,原生候选尾流保留。
-# 逐键、选择、上屏与学习重启合同由真实 librime 回放检查。
-# 只读词边探测器不绑定用户数据库,不注册第二个学习事务写入者。
 flow_lookup:
   dictionary: xhup_flow_user
   enable_user_dict: false
-  # 构建期生成的前两键/码长索引;自定义规范词典内容时关闭或重新生成。
-  # 自定义 dictionary/prism/packs 和旧 Lua API 自动回退到完整查词。
-  enable_compiled_index: true
   compiled_index_id: "{{NATIVE_EDGE_INDEX_ID}}"
 
-# 冻结码表只作合法别名查询，不打开第二个用户库或导入学习音节空间。
 flow_aliases:
   dictionary: xhup_flow
   enable_user_dict: false
 
-# Old librime-lua cannot intercept native memorization. Keep typing available
-# without constructing a writer; native_tail verifies this explicit false flag.
+# A read-only factory for installations without safe native memorization.
 flow_readonly:
   dictionary: xhup_flow_user
   enable_completion: true
@@ -153,20 +87,12 @@ flow_readonly:
   enable_user_dict: false
   enable_encoder: false
   encode_commit_history: false
-  initial_quality: 100
 
 flow:
-  enable_mixed_words: true
   mixed_prefix_index_id: "{{MIXED_PREFIX_INDEX_ID}}"
-  mixed_search: frontier
-  # Native tick-based update quota. Exhaustion pauses learning, never typing;
-  # reset/import is explicit, and no second Lua persistence ledger is used.
   learning_max_updates: 65536
   joint_model_id: "{{JOINT_MODEL_ID}}"
   alias_index_id: "{{ALIAS_INDEX_ID}}"
-  # Protect exact native dictionary/user phrases; rerank only confident sentences.
-  # native-prefix-v1 restores unconditional native first-choice protection.
-  ranking_policy: joint-confidence-v1
   dictionary: xhup_flow_user
   user_dict: xhup_flow_user
   enable_completion: true
@@ -174,16 +100,10 @@ flow:
   sentence_over_completion: true
   enable_user_dict: true
   enable_encoder: true
-  # History creates zero-commit records outside the native positive-tick quota.
-  # Learn only actually selected entries and their native phrase encoding.
   encode_commit_history: false
   max_phrase_length: 20
   max_homographs: 1
-  initial_quality: 100
 
-# 中英文切换不依赖客户端共享数据里的 default.yaml(部分平台的共享
-# 数据没有 ascii_composer 配置,Shift 切换会静默失效):在方案内显式
-# 声明 switch_key,与 Weasel 官方默认行为一致。
 ascii_composer:
   good_old_caps_lock: true
   switch_key:

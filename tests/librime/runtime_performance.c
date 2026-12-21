@@ -27,13 +27,27 @@ static void measure_complete_menu(RimeSessionId s, const char *name) {
   long long elapsed = now() - before;
   printf("{\"case\":"); json(name);
   printf(",\"event\":\"complete_menu\",\"enumeration_ns\":%lld,\"candidates\":%d,"
-      "\"exhausted\":%s,\"limit\":%d}\n",
+      "\"exhausted\":%s,\"limit\":%d,\"items\":[",
       elapsed, count, exhausted ? "true" : "false", limit);
+  /* Record the actual order and comments after the timed enumeration. */
+  int recorded = 0;
+  if (r->candidate_list_begin(s, &it)) {
+    while (recorded < limit && r->candidate_list_next(&it)) {
+      if (recorded++) putchar(',');
+      putchar('[');
+      json(it.candidate.text ? it.candidate.text : "");
+      putchar(',');
+      json(it.candidate.comment ? it.candidate.comment : "");
+      putchar(']');
+    }
+    r->candidate_list_end(&it);
+  }
+  puts("]}");
+  if (recorded != count) exit(2);
 }
 
 /* Outside the timed key path: an enabled-but-failed decoder is not a benchmark. */
 static int verify_joint(RimeSessionId s) {
-  if (!r->get_option(s, "joint_decoder")) return 1;
   char status[96] = "";
   r->get_property(s, "xhup_flow_joint_decoder_status", status, sizeof(status));
   fprintf(stderr, "XHUP_JOINT_STATUS %s\n", status);
@@ -47,7 +61,7 @@ int main(int argc, char **argv) {
   if (strcmp(quick_hint, "on") && strcmp(quick_hint, "off")) {
     fputs("XHUP_MEASURE_QUICK_HINT must be on or off\n", stderr); return 2;
   }
-  quick_hint_enabled = !strcmp(quick_hint, "on");
+  disable_hints = !strcmp(quick_hint, "off");
   if (argc != 5) {
     fputs("usage: runtime_performance USER SHARED SCHEMA REPETITIONS\n", stderr);
     return 2;
@@ -57,7 +71,7 @@ int main(int argc, char **argv) {
   long repetitions = strtol(argv[4], &end, 10);
   if (errno || *end || repetitions < 1 || repetitions > 1000) return 2;
   schema_id = argv[3];
-  if (strcmp(schema_id, "xhup_flow") && strcmp(schema_id, "xhup_flow_static")) return 2;
+  if (strcmp(schema_id, "xhup_flow")) return 2;
   page_only = 1;
   init_profile();
   r = rime_get_api();
@@ -133,7 +147,7 @@ int main(int argc, char **argv) {
   }
   int read_error = ferror(status);
   fclose(status);
-  if (read_error || !peak_rss) return 2;
+  if (read_error || !peak_rss || failures) return 2;
   fprintf(stderr, "XHUP_PEAK_RSS_KIB %llu\n", peak_rss);
   return 0;
 }

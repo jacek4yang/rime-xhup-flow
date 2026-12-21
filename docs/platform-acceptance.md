@@ -45,7 +45,7 @@ UNVERIFIED 表示未验。当前 schema 2 的训练器生命周期覆盖四个�
 以上 v2.0.0 记录保留历史事实，不是后续版本的授权或验收。
 新正式版不能通过重命名旧 RC 附件发布，不能继承旧平台 PASS 或豁免。
 v2.1.0 使用[公开披露的单次维护者决定](runtime-qualified-release.md#v210-单次发布决定)；
-所有状态仍如实填写，其它版本保持默认严格策略。
+所有状态仍如实填写。3.x 使用 `one-platform-rebuilt-release-v1`。
 
 ### 先构建，再验收同一批字节
 
@@ -54,7 +54,7 @@ v2.1.0 使用[公开披露的单次维护者决定](runtime-qualified-release.md
 2. RC 由 RC Release 工作流构建；正式版本先独立运行 Product Packaging，
    开启 `sign_android`、`arm64_default`。Windows/macOS 签名状态仍须如实记录。
 3. 打包完成时 `xhup-cli seal-build` 写入不可覆盖的 `BUILD-MANIFEST.json`
-   （schema 2）。固定清单为 8 个包和 SHA256SUMS、CANONICAL-SHA256SUMS、
+   （schema 2）。3.x 固定清单为 9 个包（输入法 DEB、通用 ZIP、七个 Trainer 包）和 SHA256SUMS、CANONICAL-SHA256SUMS、
    BUILD-INFO 三个元数据文件。每个文件必须存在、非空、非符号链接，字节 SHA-256 受约束。
 4. `xhup-cli init-acceptance` 重新核对实际封存目录，生成 schema 3 验收模板；
    所有平台初始为 UNVERIFIED，不读取旧验收记录。模板作为独立
@@ -69,7 +69,7 @@ v2.1.0 使用[公开披露的单次维护者决定](runtime-qualified-release.md
 ### schema 3 平台收据
 
 顶层保留 `version`、`source_commit`、`build_manifest_sha256`、完整 `artifacts`
-和四个平台的十二个检查项。正式版的 `accepted_rc` 仅记录同 core 的前序 RC，
+和四个平台的检查项（2.x 每平台十二项，3.x 每平台十五项）。正式版的 `accepted_rc` 仅记录同 core 的前序 RC，
 不代表其字节或平台验收可被继承。
 
 任何 PASS 平台收据必须有：
@@ -80,8 +80,9 @@ v2.1.0 使用[公开披露的单次维护者决定](runtime-qualified-release.md
 - 实际 `frontend`、`os`、`architecture`、`runtime`；
 - 非空 `evidence` 和有效 UTC `verified_at`。
 
-前三项必须与顶层身份完全一致。正式版全部检查项均须 PASS；
-FAIL、UNVERIFIED、N/A、旧 schema、缺失证据均阻塞；仅 v2.1.0 的单次决定允许披露并延期平台验收。
+前三项必须与顶层身份完全一致。3.x 正式版至少有一个平台的十五项全部 PASS。
+其余平台逐项记载，未验证的项目保留 UNVERIFIED。不能把不同平台的通过项合并。
+任何平台的 FAIL、N/A、旧 schema、缺失项目或缺少证据的 PASS 均会阻断发布。
 程序能验证绑定和结构，不能替维护者证明截图、日志或人工操作真实。
 
 ### 发布时的独立证明
@@ -91,7 +92,7 @@ FAIL、UNVERIFIED、N/A、旧 schema、缺失证据均阻塞；仅 v2.1.0 的单
 下载完整六组产物并拒绝重复文件；来源校验只使用可信源码构建的校验器，不运行附件提供的程序。
 前序 RC 必须已公开，正式源码必须在其后，不能用同一 RC 提交冒充正式源码。
 
-随后核验 schema 3、当前版本、构建清单、真实附件字节、完整平台收据，
+随后核验 schema 3、当前版本、构建清单、真实附件字节、四个平台的实际收据，
 以及[同源 CI 与全量原生证明](runtime-qualified-release.md)。全部通过才创建草稿。
 tag 指向实际产品构建 SHA，附件名和内部版本均为目标版本。
 RC 发布则生成当前构建的新 UNVERIFIED 收据，不复制历史 PASS。

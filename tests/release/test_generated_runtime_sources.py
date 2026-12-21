@@ -89,7 +89,7 @@ class RuntimeSourceBinding(unittest.TestCase):
             path.write_bytes(original)
 
     def test_missing_module_and_same_count_foreign_replacement_are_rejected(self):
-        (self.package / "lua/xhup_flow/full_span.lua").unlink()
+        (self.package / "lua/xhup_flow/joint_policy.lua").unlink()
         with self.assertRaises(ValueError):
             verify(self.package, ROOT, self.reference)
         (self.package / "foreign.lua").write_text("return {}", encoding="utf-8")

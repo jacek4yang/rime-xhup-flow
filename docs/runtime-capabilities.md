@@ -1,42 +1,36 @@
-# Runtime capability evidence (B4 / F17)
+# Runtime capability evidence in XHUP Flow 3
 
-`xhup-cli::runtime_capabilities` provides one typed vocabulary for doctor,
-Trainer (typed IPC status and diagnostics), and future runtime/acceptance adapters.
-Every field distinguishes Available, Unavailable and Unknown, and separately
-records Filesystem, Configuration or Runtime evidence. Unknown is never PASS.
+The read-only `xhup-cli doctor` command checks files and reports the limits of
+its evidence. A successful command confirms installation preconditions only.
+A missing Lua plugin blocks Chinese input. Repair the package and redeploy
+or roll back. Learning can pause independently.
 
-| Capability | Meaning; what does NOT prove it |
+`xhup-cli::runtime_capabilities` records Available, Unavailable or Unknown and
+the evidence source for each observation. Only a runtime observation can
+establish a live capability. Missing evidence stays Unknown.
+
+| Capability | Evidence |
 |---|---|
-| `lua_payload` | Local plugin file detected; not registration or execution |
-| `lua_registered` | Actual librime process registered the Lua module |
-| `lua_filter_active` | Intended filter executed, not merely present in schema |
-| `live_evidence_provider` | Real native lexical lookup available, not a Lua stub |
-| `contextual_decoder` | Actual contextual decoder available; a candidate reranker is not one |
-| `learning_configured` | Effective runtime learning configuration, not a similarly named ignored context switch |
-| `storage_writable` | Real isolated write/replace probe; permission bits alone are insufficient |
-| `static_fallback_usable` | Actual fixed-code input through the same `xhup_flow` scheme without Lua, not a schema filename |
+| `lua_payload` | A plugin file was found on disk |
+| `lua_registered` | The current librime process registered Lua |
+| `lua_filter_active` | A real query executed the filter |
+| `live_evidence_provider` | The query used the installed lexical indexes |
+| `contextual_decoder` | An observation verified contextual decoding |
+| `learning_configured` | The deployed schema configures local learning |
+| `storage_writable` | An isolated write succeeded |
+| `joint_result_verified` | A fresh joint decision matches this query and its selected candidate |
 
-Ordinary doctor is read-only. It reports file/plugin presence, leaves live facts
-Unknown, and does not write to user storage to manufacture a green capability.
-The existing `lua_contract_ok` bool remains a legacy **file/configuration**
-contract, now labelled accordingly; its value and CLI exit status are not runtime
-qualification. Windows/macOS built-in-plugin assumptions are not recorded as
-observed file presence. Trainer serializes this same model in `ProductStatus` and
-shows runtime evidence separately from installation integrity. A healthy install,
-a plugin file, or configured filter never makes that row a runtime PASS. Its
-resource-preflight result is `unverified`, not the former misleading `satisfied`.
-Only explicit runtime observations can mark registration/filter execution as
-observed; this still does not certify decoding, learning, or storage.
+`live_flow_infrastructure_ready` requires registered Lua, a live filter,
+lexical evidence and a verified joint result. Storage and learning have
+their own checks. Passing observations expire when a subsequent query
+fails. A contradiction such as a verified joint result without registered
+Lua is rejected before the observation is applied.
 
-Runtime adapters can apply explicit observations. Contradictory active-filter /
-unregistered-Lua observations are rejected without partially updating state.
-Available filter does not imply decoder, evidence provider, learning or writable
-storage. `live_flow_infrastructure_ready` covers only Lua/filter/static baseline;
-it is not overall release readiness, decoding correctness or learning safety.
-
-Current real replay asserts module registration and compiled learning-off config;
-the native Lua audit proves filter behavior with option-on/off comparisons. These
-are distinct tests. Remaining runtime fields and final platform evidence must be
-filled by actual probes before release acceptance, not by doctor file presence.
-The observation struct alone has no release-provenance authority: acceptance
-still requires the exact RC/artifact/source binding from Phase 1A.
+The default integration test deploys a clean copy of the distribution,
+checks changes to the per-query decision, matches the selected text and
+span, then checks the actual commit. A damaged decoder must fail that
+same test. The Mint installer also checks a private Fcitx5 input context
+for real single-key and mixed menus before announcing readiness. It cancels
+both compositions. It never selects a training example in the user's
+dictionary. Release qualification still requires matching source,
+artifact hashes and platform receipts.

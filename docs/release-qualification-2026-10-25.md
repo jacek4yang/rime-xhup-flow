@@ -1,5 +1,7 @@
 # Release qualification evidence — 2026-10-25 (main `65c78c2`)
 
+> Historical evidence for earlier releases. For 3.x, see the [current runtime](lua-runtime.md) and [joint performance and quality targets](../tests/quality/joint-budgets.json).
+
 Consolidated gate evidence for the v2.1 release decision, all produced on the
 current main with hash-bound packages. Environment: WSL Ubuntu 26.04,
 librime 1.16.1, pinned-source librime-lua (`68f9c36`), GTK 3.24.52,

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=XHUP Flow Input Method
+Name[zh_CN]=XHUP Flow 输入法
+GenericName=Input Method Setup
+GenericName[zh_CN]=输入法安装与管理
+Comment=Install, check, restore or remove XHUP Flow for this account
+Comment[zh_CN]=为当前账户安装、检测、回滚或卸载小鹤音形
+Exec=/usr/bin/xhup-flow-setup
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;
+Keywords=Fcitx5;Rime;Chinese;Xiaohe;

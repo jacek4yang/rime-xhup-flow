@@ -1,7 +1,7 @@
 /* Real librime regression: continuous Xiaohe double-pinyin codes, then a single Space.
  * Use only a disposable deployment and public (term, code) fixtures on stdin. */
 #include "runtime_module.h"
-#include <string.h>
+#include "joint_decision.h"
 
 static int replay(RimeApi *api, const char *term, const char *code) {
   RimeSessionId session = api->create_session();
@@ -9,14 +9,16 @@ static int replay(RimeApi *api, const char *term, const char *code) {
     fputs("Flow schema unavailable\n", stderr);
     exit(2);
   }
-  api->set_option(session, "ascii_mode", 0);
-  api->set_option(session, "context_ranker", 0);
-  api->set_option(session, "joint_decoder", 0);
-  api->set_option(session, "user_memory", 0);
-
+  XhupDecision decision = {0};
   int all_handled = 1, early_commit = 0;
   for (const unsigned char *p = (const unsigned char *)code; *p; ++p) {
     all_handled &= !!api->process_key(session, *p, 0);
+    RIME_STRUCT(RimeContext, page);
+    if (!api->get_context(session, &page)) return 0;
+    size_t length = (size_t)(p - (const unsigned char *)code) + 1;
+    all_handled &= page.menu.num_candidates &&
+        xhup_decision(api, session, &decision, 0, length, page.menu.candidates[0].text);
+    api->free_context(&page);
     RIME_STRUCT(RimeCommit, event);
     if (api->get_commit(session, &event)) {
       early_commit = 1;

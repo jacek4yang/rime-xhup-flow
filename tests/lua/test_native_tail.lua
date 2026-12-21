@@ -7,179 +7,26 @@ local function stream(items)
 end
 Segment = function(start, finish) return { start=start, _end=finish } end
 ShadowCandidate = function() error("a second shadow would break native learning") end
-local function fixture(input, start)
-  local env = { engine = { schema = {config={get_bool=function() return false end}} } }
-  local base, created, calls, emitted = {}, {}, {}, {}
-  for i=1,100 do base[i]={ text=tostring(i), start=start, _end=start+#input, quality=10 } end
-  local current, visits, lookups = "", 0, 0
-  local exact = { ni=true, hc=true, hcn=true, hcnz=true, nihc=true, qu=true }
-  local memory = {
-    dict_lookup = function(_, code, predict, bound)
-      check(predict==false and bound==1, "exact bounded lookup")
-      current=code; lookups=lookups+1
-      return false -- old bool API must not be treated as existence
-    end,
-    iter_dict = function()
-      local i=0
-      return function()
-        if (exact[current] or env.dense) and i<20 then
-          i=i+1; visits=visits+1
-          return {text="native edge", weight=-4.2} -- weight is intentionally irrelevant
-        end
-      end
-    end,
-  }
-  local native = { query = function(_, query, segment)
-    calls[#calls+1] = query
-    if #calls==1 then return stream(base) end
-    local items={}
-    for i=1,10 do
-      local candidate={ text="native:"..query, start=segment.start,
-        _end=segment._end-(env.partial and 1 or 0), type="sentence", quality=10, preedit=query, comment="" }
-      items[i]=candidate; created[candidate]=true
-    end
-    return stream(items)
-  end }
-  Component = { TableTranslator = function(engine, _, name)
-    check(engine==env.engine and name=="table_translator@flow_readonly", "learning-off constructs no writer")
-    return native
-  end }
-  Component.Translator = Component.TableTranslator
-  Memory = function(engine, schema, name)
-    check(engine==env.engine and schema==engine.schema and name=="flow_lookup", "read-only namespace")
-    return memory
-  end
-  yield=function(candidate) emitted[#emitted+1]=candidate end
-  policy.init(env)
-  return env, base, created, calls, emitted, function() return visits,lookups end
-end
-local function run(input, start, configure)
-  local env,base,created,calls,output,counts=fixture(input,start)
-  if configure then configure(env) end
-  policy.func(input,{start=start,_end=start+#input,tags={}},env)
-  return env,base,created,calls,output,counts
-end
-
-local env,base,created,calls,output,counts=run("nihcnzqu",10)
-check(#calls<=5 and calls[2]=="ni hcnz qu","structural path is native exact-boundary query")
-for i=1,policy.HEAD do check(output[i]==base[i],"native visible prefix is not displaced by structural alternatives") end
-local alternative=output[policy.HEAD+1]
-check(alternative.type=="sentence" and alternative._end==18,"native type and raw outer endpoint")
-check(created[alternative],"genuine native object preserved, never another shadow")
-check(alternative.quality==10,"native quality unchanged, no structural score boost")
-local found={}
-for _,c in ipairs(output) do found[c]=(found[c] or 0)+1 end
-for i,c in ipairs(base) do
-  check(found[c]==1,"every base object retained exactly once")
-  if i>policy.HEAD then check(output[#output-#base+i]==c,"entire base tail unchanged") end
-end
--- Independent of score magnitudes/types/spans: the provider cannot overtake
--- the native protected prefix. All original identities and order survive.
-for size=0,12 do
-  local e,b,_,_,out=fixture("nihcnzqu",0)
-  for i=#b,size+1,-1 do b[i]=nil end
-  for i,c in ipairs(b) do c.quality=-1000*i; c.type="completion"; c._end=i%3 end
-  policy.func("nihcnzqu",{start=0,_end=8,tags={}},e)
-  for i=1,math.min(size,policy.HEAD) do check(out[i]==b[i],"protected prefix ignores invented structural preference") end
-  local originals={};for _,c in ipairs(out) do if c.type=="completion" then originals[#originals+1]=c end end
-  check(#originals==size,"empty/short/base stream has no losses")
-  for i,c in ipairs(b) do check(originals[i]==c,"entire native relative order preserved") end
-end
--- The opt-out from the full beam can still respect an exact shape constraint.
--- A native requery may remove a spurious character, never invent or substitute.
-local function repair_case(base_type, base_text, proposal, attested, index, end_delta)
-  local e,b,_,_,out=fixture("nihcnzqu",10)
-  b[1].type,b[1].text,b[1]._end=base_type,base_text,18+(end_delta or 0)
-  e.edge_lengths=index and { ni="\2\4", hc="\2\3\4", nz="\2", qu="\2" } or nil
-  local current, probes, inspections = nil, 0, 0
-  e.memory.dict_lookup=function(_,code,predict,limit)
-    check(not predict and (limit==1 or limit==8),"repair dictionary uses exact lookup")
-    if limit==8 then
-      check(code=="hcnz","only four-key constraints are revalidated")
-      probes=probes+1
-    end
-    current=limit
-  end
-  e.memory.iter_dict=function()
-    local i=0
-    return function()
-      i=i+1
-      if current==1 then return i==1 and {text="edge"} or nil end
-      if i>20 then return nil end
-      inspections=inspections+1
-      return {text=(attested and i==3) and "好" or "号"}
-    end
-  end
-  local repaired
-  local queries=0
-  e.native.query=function(_,q,seg)
-    queries=queries+1
-    if queries==1 then return stream(b) end
-    if q~="ni hcnz qu" then return stream({}) end
-    repaired={text=proposal,start=seg.start,_end=seg._end,type="sentence",quality=-50}
-    return stream({repaired})
-  end
-  policy.func("nihcnzqu",{start=10,_end=18,tags={}},e)
-  return out,b,repaired,queries,probes,inspections
-end
-local shape_out, shape_base, shape, shape_calls, shape_probes, shape_visits =
-  repair_case("sentence","你好耨去","你好去",true,true)
-check(shape_out[1]==shape and shape_out[2]==shape_base[1],"exact shape restores the first choice without removing native choice")
-check(shape._end==18 and shape.quality==-50,"repair preserves native identity, raw span and quality")
-check(shape_calls<=5 and shape_probes==1 and shape_visits==3,"no extra translation, bounded exact verification")
-local shape_instances=0
-for _,item in ipairs(shape_out) do if item==shape then shape_instances=shape_instances+1 end end
-check(shape_instances==1,"promoted native object is not emitted twice")
-for _,c in ipairs({
-  {"table","你好耨去","你好去",true,true},
-  {"user_table","你好耨去","你好去",true,true},
-  {"sentence","你好耨去","你号去",true,true},
-  {"sentence","你好耨去","你好去",false,true},
-  {"sentence","你好耨去","你好去",true,false},
-  {"sentence","你好耨去","你好去",true,true,-1},
-}) do
-  local o,b,_,_,_,v=repair_case(table.unpack(c))
-  check(o[1]==b[1],"exact, partial, unverified and substitution candidates retain native first choice")
-  check(v<=8,"lookup row cap with unsupported iterator behavior")
-end
-
-local visits,lookups=counts()
-check(visits<=lookups and lookups<=#("nihcnzqu")*31,"single edge per exact lookup")
-
-for _,input in ipairs({"","ni","ni'hc","ni2",string.rep("n",129)}) do
-  local e,b,_,q,o,c=run(input,0)
-  check(#q==1 and c()==0,"unsupported input bypasses planning")
-  check(#o==#b and o[1]==b[1],"untouched native fallback")
-end
-local e,b,_,q,o=run("nihc",0)
-check(o[1]==b[1],"standalone fixed codes not structurally promoted")
-for _,c in ipairs(o) do if created[c] then check(c._end<4,"no full plan on 2/3/4 keys") end end
-local dense=string.rep("n",128)
-e,b,_,q,o,counts=run(dense,0,function(v) v.dense=true end)
-visits,lookups=counts()
-check(lookups<=128*31 and visits<=lookups,"worst-case lookup/iteration budget")
-check(#q<=5 and #o<=#b+8,"native query and candidate budgets")
-
-e,b,_,q,o=run("nihcnzqu",0,function(v) v.partial=true end)
-check(#o==#b,"incomplete native query results never masquerade as full coverage")
-e,b,_,q,o=run("nihcnzqu",0,function(v)
-  v.memory.dict_lookup=function() error("injected lookup failure") end
-end)
-check(e.native_error=="boundary lookup failed" and #o==#b,"lookup failure preserves base")
-e,b,_,q,o=run("nihcnzqu",0,function(v)
-  v.native.query=function() error("injected provider failure") end
-end)
-check(e.native_error=="native query failed" and #o==0,"provider error contained")
-Component=nil; policy.init(e)
-check(not e.native and e.native_error=="native translator API unavailable","missing API explicit")
-policy.fini(e); check(not e.native and not e.memory,"native resources released")
+-- The adapter must never yield a candidate when initialization failed.
+local properties = {}
+local env = { engine = { context = {
+  set_property = function(_, name, value) properties[name] = value end
+} } }
+local part = { start = 3, _end = 5, has_tag = function(_, tag) return tag == "abc" end }
+yield = function() error("an unavailable translator cannot answer") end
+policy.init(env)
+policy.func("ni", part, env)
+check(properties.xhup_flow_joint_decoder_status == "fault", "unavailable API is a fault")
+check(properties.xhup_flow_decision == "", "no stale decision survives a fault")
+check(part.prompt:find("Lua"), "repair guidance in preedit")
+policy.fini(env)
 -- Budget enforcement happens inside the one native memorization callback.
 local function learning_fixture(tick, limit, history)
   local native = { user_dict={tick=tick}, writes=0,
     memorize=function(self, entry) self.writes=self.writes+1; self.user_dict.tick=self.user_dict.tick+#entry:get(); return true end,
     disconnect=function(self) self.user_dict=nil end }
   local status
-  local engine={ context={set_property=function(_,name,value) check(name=="xhup_flow_learning_status","status property"); status=value end},
+  local engine={ context={set_property=function(_,name,value) if name=="xhup_flow_learning_status" then status=value end end},
     schema={config={get_bool=function(_,name)
       if name=="flow/encode_commit_history" then
         if history=="missing" then return nil end
@@ -264,7 +111,7 @@ local legacy={engine={schema={config={get_bool=function(_, key)
 end}}}}
 policy.init(legacy)
 check(#legacy_calls==1 and legacy.native and legacy.learning_status=="bounded_api_unavailable",
-  "old API degrades visibly while retaining native typing")
+  "an older API reports that learning is unavailable")
 policy.fini(legacy)
 -- A custom lookup namespace must never open a user dictionary implicitly.
 local memory_calls = 0
@@ -300,4 +147,4 @@ local unavailable,writer,storage_status=learning_fixture(0,65536)
 writer.user_dict=nil
 policy.init(unavailable)
 check(storage_status()=="storage_unavailable","missing storage is not learning-off evidence")
-print(string.format("PASS native boundary policy: %d assertions (Lua stubs, not librime)",checks))
+print(string.format("PASS joint adapter and bounded writer: %d assertions (Lua stubs, not librime)",checks))

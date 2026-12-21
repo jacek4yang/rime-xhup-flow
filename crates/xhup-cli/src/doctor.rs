@@ -5,7 +5,7 @@
 //! 2. 用户方案文件存在性与格式 (xhup_flow.schema.yaml)
 //! 3. 核心词典文件完整性
 //! 4. Lua 运行时模块及构建期生成数据完整性
-//! 5. 平台 librime-lua 支持探测与 2.0 mandatory Lua 合同判定
+//! 5. 平台 librime-lua 支持探测与 3.0 mandatory Lua 合同判定
 
 use std::error::Error;
 use std::fmt;
@@ -29,21 +29,33 @@ pub const CORE_RIME_FILES: &[&str] = &[
 ];
 
 /// XHUP Flow Lua 运行时模块清单。
-pub const LUA_RUNTIME_FILES: &[&str] = &[
-    "lua/xhup_flow/annotation.lua",
-    "lua/xhup_flow/quick_hint.lua",
-    "lua/xhup_flow/context_ranker.lua",
-    "lua/xhup_flow/user_memory.lua",
-    "lua/xhup_flow/joint_decoder.lua",
-    "lua/xhup_flow/native_tail.lua",
-    "lua/xhup_flow/full_span.lua",
-    "lua/xhup_flow/prefer_exact_word.lua",
-    "lua/xhup_flow/init.lua",
-    "lua/xhup_flow/data/quick_hints.lua",
-    "lua/xhup_flow/data/native_edges.lua",
-    "lua/xhup_flow/data/joint_scores.lua",
-    "lua/xhup_flow/data/build_info.lua",
-];
+pub static LUA_RUNTIME_FILES: std::sync::LazyLock<Vec<&'static str>> =
+    std::sync::LazyLock::new(|| {
+        let mut paths = vec![
+            "lua/xhup_flow/annotation.lua",
+            "lua/xhup_flow/quick_hint.lua",
+            "lua/xhup_flow/context_ranker.lua",
+            "lua/xhup_flow/user_memory.lua",
+            "lua/xhup_flow/joint_decoder.lua",
+            "lua/xhup_flow/native_tail.lua",
+            "lua/xhup_flow/guard.lua",
+            "lua/xhup_flow/joint_policy.lua",
+            "lua/xhup_flow/mixed_words.lua",
+            "lua/xhup_flow/prefix_index.lua",
+            "lua/xhup_flow/data/mixed_prefixes.lua",
+            "lua/xhup_flow/init.lua",
+            "lua/xhup_flow/data/quick_hints.lua",
+            "lua/xhup_flow/data/native_edges.lua",
+            "lua/xhup_flow/data/joint_scores.lua",
+            "lua/xhup_flow/data/build_info.lua",
+        ];
+        paths.extend(
+            xhup_generator::MIXED_PREFIX_PAGES
+                .iter()
+                .map(|&(_, path)| path),
+        );
+        paths
+    });
 
 /// 诊断过程错误。
 #[derive(Debug)]
@@ -128,7 +140,7 @@ impl DoctorReport {
         }
 
         out.push_str(&format!(
-            "2.0 Mandatory Lua 文件合同（非实时注册/执行证据）: {}\n",
+            "3.0 Mandatory Lua 文件合同（非实时注册/执行证据）: {}\n",
             if self.lua_contract_ok {
                 "满足 (PASS)"
             } else {
@@ -201,7 +213,7 @@ where
         }
     }
     Err(
-        "未检测到 librime-plugin-lua 插件。Debian/Ubuntu: sudo apt install librime-plugin-lua；缺少插件时只有固定候选可用",
+        "未检测到 librime-plugin-lua 插件。Debian/Ubuntu: sudo apt install librime-plugin-lua；缺少插件时联合解码不可用，请修复或回滚",
     )
 }
 
@@ -243,7 +255,7 @@ where
     }
 
     let mut missing_lua_files = Vec::new();
-    for file in LUA_RUNTIME_FILES {
+    for file in LUA_RUNTIME_FILES.iter() {
         if !user_data_dir.join(file).is_file() {
             missing_lua_files.push((*file).to_string());
         }
@@ -258,7 +270,7 @@ where
     let mut messages = Vec::new();
     let mut lua_contract_ok = true;
     if legacy_found {
-        messages.push("检测到旧 XHUP 方案文件。保留文件与学习库，备份并把方案列表改为只启用 xhup_flow，然后重新部署。".to_string());
+        messages.push("检测到旧 XHUP 方案文件。请保留其他方案和用户词库，备份后将旧 XHUP 方案条目迁移为 xhup_flow，再重新部署。".to_string());
     }
 
     if target_schema == "xhup_flow" {
@@ -286,10 +298,8 @@ where
                 "Lua 文件/插件探测通过；实时注册、filter 激活和解码能力尚未验证。".to_string(),
             );
         } else {
-            messages.push(
-                "无需更换方案；请为当前前端启用 librime-lua 并重新部署，否则连续组词不可用。"
-                    .to_string(),
-            );
+            messages
+                .push("请为当前前端启用 librime-lua 并重新部署，或回滚到可用版本。".to_string());
         }
     } else if legacy.contains(&target_schema) {
         lua_contract_ok = false;
@@ -308,7 +318,7 @@ where
             Evidence::Filesystem,
         );
     }
-    messages.push("文件诊断不执行前端、探测写权限或证明缺少 Lua 时固定候选可用；这些能力保留 Unknown，需真实运行时验收。".into());
+    messages.push("文件诊断不能证明候选由联合解码产生，也不测试写权限。这些能力保留 Unknown，需在实际前端验证。".into());
 
     Ok(DoctorReport {
         user_data_dir: user_data_dir.to_path_buf(),
@@ -339,7 +349,7 @@ mod tests {
         for file in CORE_RIME_FILES {
             fs::write(dir.join(file), "# schema or dict").unwrap();
         }
-        for file in LUA_RUNTIME_FILES {
+        for file in LUA_RUNTIME_FILES.iter() {
             let target = dir.join(file);
             fs::create_dir_all(target.parent().unwrap()).unwrap();
             fs::write(target, "-- lua").unwrap();

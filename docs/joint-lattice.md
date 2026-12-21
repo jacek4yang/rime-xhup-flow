@@ -1,5 +1,7 @@
 # Joint Key/Text Lattice 架构与运行时合同
 
+> Historical evidence for earlier releases. For 3.x, see the [current runtime](lua-runtime.md) and [joint performance and quality targets](../tests/quality/joint-budgets.json).
+
 状态:**本里程碑实现完成**(影子模式;#83 路线图第 7 个里程碑)
 
 ## 1. 运行时原生查找机制

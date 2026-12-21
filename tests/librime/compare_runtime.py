@@ -29,9 +29,7 @@ def main():
     parser.add_argument("--repetitions", type=int, default=10)
     parser.add_argument("--learning", choices=("on", "off"), default="off")
     parser.add_argument("--quick-hint", choices=("on", "off"), default="on")
-    parser.add_argument("--baseline-joint", choices=("on", "off", "schema"), default="schema")
-    parser.add_argument("--candidate-joint", choices=("on", "off", "schema"), default="schema")
-    parser.add_argument("--schema", choices=("xhup_flow", "xhup_flow_static"), default="xhup_flow")
+    parser.add_argument("--schema", choices=("xhup_flow",), default="xhup_flow")
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--complete-menu", action="store_true")
     parser.add_argument("--sustained", action="store_true")
@@ -39,8 +37,6 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.trials <= 100 or not 1 <= args.repetitions <= 1000:
         parser.error("trials 1..100 and repetitions 1..1000")
-    if args.schema == "xhup_flow_static" and args.learning != "off":
-        parser.error("Static has no native learning mode")
     root = Path(__file__).resolve().parent
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     script = Path(__file__).resolve()
@@ -72,15 +68,14 @@ def main():
     differences = []
     for pair in range(args.trials):
         order = ("baseline", "candidate") if pair % 2 == 0 else ("candidate", "baseline")
-        pair_rows = {}
+        pair_rows, pair_menus = {}, {}
         for label in order:
             directory = output / f"pair-{pair}-{label}"
             command = [sys.executable, str(root / "measure_runtime.py"),
                        "--deployed", str(output / f"{label}-source"), "--plugin", str(args.plugin),
                        "--output", str(directory), "--trials", "1", "--repetitions", str(args.repetitions),
                        "--schema", args.schema, "--learning", args.learning,
-                       "--quick-hint", args.quick_hint,
-                       "--joint-decoder", getattr(args, f"{label}_joint")]
+                       "--quick-hint", args.quick_hint]
             for enabled, flag in ((args.profile, "--profile"), (args.complete_menu, "--complete-menu"),
                                   (args.sustained, "--sustained")):
                 if enabled:
@@ -89,6 +84,8 @@ def main():
             subprocess.run(command, check=True)
             events = [json.loads(line) for line in (directory / "trial-0.jsonl").read_text().splitlines()]
             pair_rows[label] = [event for event in events if "key" in event]
+            pair_menus[label] = [(e["case"], e["items"]) for e in events
+                                 if e.get("event") == "complete_menu"]
             all_rows[label].extend(pair_rows[label])
             process_summaries[label].append(json.loads((directory / "summary.json").read_text())[0])
         before, after = pair_rows["baseline"], pair_rows["candidate"]
@@ -98,6 +95,10 @@ def main():
             changed = [key for key in SEMANTIC_FIELDS if old[key] != new[key]]
             if changed:
                 differences.append({"pair": pair, "row": position, "fields": changed})
+        for position, (old, new) in enumerate(zip(pair_menus["baseline"],
+                                                  pair_menus["candidate"], strict=True)):
+            if old != new:
+                differences.append({"pair": pair, "menu": position, "fields": ["case", "items"]})
     metrics = {}
     names = sorted({row["case"] for row in all_rows["baseline"]})
     for label, rows in all_rows.items():

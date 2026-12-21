@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# XHUP Flow librime runtime 冒烟。全量 exact-code 菜单由同一 CI job 的
-# run-flow-audit.sh + static-menu.manifest 逐项验证;本脚本覆盖真实 session、
-# initial_quality 栅栏、canonical v2 高频别名与 prefix continuation。
-
+# Basic production typing checks and the frozen table fixture.
+# run-flow-audit.sh checks all full spans, ranks and original mappings.
 set -euo pipefail
 
 PACKAGE_DIR=${1:?"用法: run-runtime-smoke.sh <生成包目录>"}
@@ -106,15 +104,15 @@ rime_deployer --compile "$smoke_dir/xhup_flow.schema.yaml" "$smoke_dir" \
   "$SHARED_DATA_DIR" >/dev/null
 rime_deployer --compile "$smoke_dir/xhup_flow_static.schema.yaml" "$smoke_dir" \
   "$SHARED_DATA_DIR" >/dev/null
-for dict in xhup_flow_user; do
+for dict in xhup_flow_user xhup_flow_alias_projection; do
   compile_package_dict_isolated "$dict" "$smoke_dir"
 done
 
 cc $CFLAGS -o "$work/runtime_smoke" "$SCRIPT_DIR/runtime_smoke.c" \
   $(pkg-config --cflags --libs rime)
-if [[ "${XHUP_SMOKE_STATIC_ONLY:-0}" != 1 ]]; then
-  echo "== canonical v2 production 冒烟 (xhup_flow, requires actual Lua) =="
+if [[ "${XHUP_SMOKE_HISTORY_ONLY:-0}" != 1 ]]; then
+  echo "== Production joint decoding (xhup_flow, requires actual Lua) =="
   "$work/runtime_smoke" "$SHARED_DATA_DIR" "$smoke_dir" xhup_flow
 fi
-echo "== 纯静态零-Lua 回退方案冒烟 (xhup_flow_static) =="
+echo "== Historical reference only (xhup_flow_static) =="
 "$work/runtime_smoke" "$SHARED_DATA_DIR" "$smoke_dir" xhup_flow_static

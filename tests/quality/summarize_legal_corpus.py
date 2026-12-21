@@ -52,10 +52,10 @@ def main():
             raise ValueError("frozen segmentation does not reconstruct input and target")
     subset = {"cases": cases}
     baseline, _ = read_trace(args.baseline, subset, "planner")
-    candidate, _ = read_trace(args.candidate, subset, "planner")
-    if (any(row.get("joint_decoder") is not False for row in baseline.values())
+    candidate, _ = read_trace(args.candidate, subset, "joint")
+    if (any(row.get("joint_decoder") is not True for row in baseline.values())
             or any(row.get("joint_decoder") is not True for row in candidate.values())):
-        raise ValueError("comparison did not run baseline-off/candidate-on")
+        raise ValueError("comparison did not run both joint decoders")
     known_texts = set()
     for path in args.known_fixture:
         known_texts.update(text for _, text in fixture_rows(path).values())

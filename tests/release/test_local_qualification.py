@@ -23,6 +23,8 @@ class LocalQualification(unittest.TestCase):
         (inputs / "package/xhup_flow.schema.yaml").write_text("synthetic test only")
         (inputs / "xhup-cli").write_bytes(b"synthetic-not-executable")
         (inputs / "librime-lua.so").write_bytes(b"synthetic-not-loadable")
+        for table in ("shortcuts", "fixed_first_shortcuts"):
+            (inputs / f"package/xhup_flow_{table}.dict.yaml").write_text("...")
         for kind in audit.KINDS:
             (inputs / f"{kind}.manifest").write_text("aa\t测试\n" * 1008)
         audit.partitions(inputs, 16, write=True)
@@ -32,7 +34,15 @@ class LocalQualification(unittest.TestCase):
         results.mkdir()
         for i in range(16):
             log = results / f"audit-{i}.log"
-            log.write_text("\n".join(audit.BANNERS) + "\n")
+            lines = list(audit.BANNERS)
+            for phase in audit.PHASES:
+                for rows in (31, 32):
+                    lines.append(f"STATIC {phase} codes={rows} mappings={rows} protected=0 "
+                                 "lost=0 violations=0 duplicates=0 changed=0")
+            for kind, shards in (("open", (31, 32)), ("extended", (15, 16, 16, 16))):
+                for rows in shards:
+                    lines.append(f"REACH {kind} rows={rows} missing=0 duplicates=0 early=0 seconds=1.20")
+            log.write_text("\n".join(lines) + "\n")
             audit.write_json(results / f"receipt-{i}.json", audit.expected_receipt(inputs, plan, i, log))
         audit.write_json(results / "coverage.json", audit.collect(inputs, results, SOURCE, "synthetic-test"))
         checks = []

@@ -423,10 +423,11 @@ do
   end
   local _, warm = digest("abcdaa", true)
   check(warm.reused_glyph_groups and warm.reused_glyph_groups > 0, "warm query must actually reuse groups")
-  local plan_hits = 0
+  local plan_hits, edge_hits = 0, 0
+  local function shared_score(t) return -#t end
   local function frontier_digest(raw, cached)
     local provide, stats = search.lexicon(raw, owner, al, reverse_empty, bounds,
-      function(t) return -#t end, cached and memo or nil, 9000, true, index, false, cached)
+      shared_score, cached and memo or nil, 9000, true, index, false, cached)
     local result = search.search(raw, provide, nil, true)
     local all = {}
     for _, node in ipairs(result.paths) do
@@ -435,6 +436,7 @@ do
         p.canonical_key or '',table.concat(p.sources, ',')}, "|")
     end
     plan_hits = plan_hits + (stats.mixed_plan_hits or 0)
+    edge_hits = edge_hits + (stats.reused_edges or 0)
     return table.concat(all, "\n"), stats.truncated, stats.normalization_budget, result.truncated_edges
   end
   local function same(raw)
@@ -453,6 +455,7 @@ do
   same(sequence)
   same(sequence .. "abcd")
   check(plan_hits > 0, "test must exercise actual mixed frontier reuse")
+  check(edge_hits > 20, "test must reuse lexical edges across edits")
   -- Rime 1.10's bundled 2023 Lua exposes decode on Memory, not Memory.dict.
   local native_dict = owner.dict
   owner.dict = nil
@@ -478,135 +481,82 @@ local stale_model = {identity="old", policy="joint-frequency-context-shape-v3",
 check(not pcall(search.scorer, stale_model, "new"), "a cached model from another deployment cannot score candidates")
 check(not pcall(search.scorer, stale_model), "missing schema/model binding fails closed")
 
--- Native quality and joint scores are not cross-calibrated. Protect exact words,
--- low-confidence sentences, and legacy policies; partial/predictive heads cannot
--- hide a fully consumed path. Exercise the real search and provider ordering.
-local policy = require("xhup_flow.native_tail")
-Phrase = function(_, _, start, finish, entry)
-  local phrase = {start=start, _end=finish, text=entry.text, type="phrase"}
-  phrase.toCandidate = function() return phrase end
-  return phrase
-end
-native.lang_name = "fixture"
-for _, case in ipairs({
-  {finish=12, remaining=0, preserve=true},
-  {finish=11, remaining=0, preserve=false},
-  {finish=12, remaining=1, preserve=false},
-  {finish=12, remaining=0, preserve=true, ranking="joint-confidence-v1"},
-  {finish=12, remaining=0, preserve=true, ranking="unknown"},
-  {finish=12, remaining=0, preserve=true, ranking="joint-confidence-v1", kind="table"},
-  {finish=12, remaining=0, preserve=true, ranking="joint-confidence-v1", kind="user_table"},
-  {finish=12, remaining=0, preserve=true, ranking="joint-confidence-v1",
-    kind="sentence", text="就是你好"},
-}) do
-  local head = {start=5, _end=case.finish, text=case.text or "原生首选", type=case.kind or "sentence",
-    quality=-1000, to_phrase=function() return {entry={remaining_code_length=case.remaining}} end}
-  local output = {}
-  yield = function(candidate) output[#output + 1] = candidate end
-  local env = {
-    engine={context={get_option=function() return true end, set_property=function() end}},
-    native={lang_name="fixture", query=function()
-      return {iter=function() local done=false; return function()
-        if not done then done=true; return head end
-      end end}
-    end},
-    joint_ready=true, memory=native, aliases=aliases, reverse=reverse,
-    ranking_policy=case.ranking,
-    edge_lengths=lengths, lexical_score=function() return case.kind and -4096 or -1 end,
-  }
-  policy.func("jqunihc", {start=5, _end=12}, env)
-  if case.preserve then
-    check(output[1] == head and output[2].text == "就是你好",
-      "protected complete native first choice keeps its genuine identity")
-  else
-    check(output[1].text == "就是你好" and output[1]._end == 12,
-      "partial or predictive native head cannot suppress full joint consumption")
-  end
-  local occurrences = 0
-  for _, candidate in ipairs(output) do if candidate == head then occurrences=occurrences+1 end end
-  check(occurrences == 1, "native candidate is neither duplicated nor wrapped")
-end
+-- The open composer must prove both character readings. A false native
+-- sentence does not establish either spelling.
+local empty = { lookup = function() return "" end }
+check(search.attested_two_character("nihc", "你好", empty, native), "two attested phonetic glyphs")
+check(not search.attested_two_character("nihc", "好你", empty, native), "reversed glyphs rejected")
+check(not search.attested_two_character("nix", "你好", empty, native), "incomplete phonetic tail rejected")
 
--- A distinct-text confidence margin, not incomparable native quality, decides
--- whether an automatically composed sentence may yield first place.
-for _, margin in ipairs({2047, 2048, 2049}) do
-  local memory = dictionary({
-    aa={native_entry("甲", 1)},
-    bb={native_entry("乙", 2), native_entry("丙", 2), native_entry("丁", 2),
-      native_entry("戊", 2), native_entry("己", 2), native_entry("庚", 2),
-      native_entry("辛", 2), native_entry("壬", 2)},
-  })
-  memory.lang_name = "fixture"
-  local head = {start=0, _end=4, text="原生整句", type="sentence",
-    to_phrase=function() return {entry={remaining_code_length=0}} end}
-  local output = {}
-  yield = function(candidate) output[#output + 1] = candidate end
-  policy.func("aabb", {start=0, _end=4}, {
-    engine={context={get_option=function() return true end, set_property=function() end}},
-    ranking_policy="joint-confidence-v1", joint_ready=true,
-    memory=memory, aliases=dictionary({}), reverse=reverse, edge_lengths={aa="\2", bb="\2"},
-    lexical_score=function(text) return text ~= "甲" and text ~= "乙" and -1 - margin or -1 end,
-    native={lang_name="fixture", query=function()
-      return {iter=function() local done=false; return function()
-        if not done then done=true; return head end
-      end end}
-    end},
-  })
-  if margin >= 2048 then
-    check(output[1].text == "甲乙", "confident full path outranks an automatic native sentence")
-    local visible_native = false
-    for index = 1, math.min(5, #output) do
-      if output[index] == head then visible_native = true end
-    end
-    check(visible_native, "confident promotion keeps genuine native fallback on the first page")
-  else
-    check(output[1] == head, "ambiguous full paths retain the genuine native first choice")
-  end
-end
-
--- A pending user-read failure cannot discard an already valid complete choice.
--- Request the stream incrementally, as a real translation consumer does.
+-- Compare retained beams, complete backpointers and traversal ties against
+-- a new search after edits. Generate fresh edges so identity is insufficient.
 do
-  local memory = dictionary({
-    aa={native_entry("甲", 1)}, bb={native_entry("乙", 2), native_entry("丁", 2)},
-  })
-  memory.lang_name = "fixture"
-  local head = {start=0, _end=4, text="甲乙", type="sentence",
-    to_phrase=function() return {entry={remaining_code_length=0}} end}
-  local original_reward, failed_pending, status = search.user_reward, false, nil
-  search.user_reward = function(path)
-    if path.finish < 4 then failed_pending = true; error("pending dictionary read failed") end
-    return path.text == "甲丁" and 10000 or 0
+  local frontier, reused = {}, 0
+  local row = function(previous)
+    if previous and previous.text == "甲" then return { ["乙"] = 15 } end
+    return false
   end
-  yield = coroutine.yield
-  local stream = coroutine.create(function()
-    policy.func("aabb", {start=0, _end=4}, {
-      engine={context={get_option=function() return true end,
-        set_property=function(_, _, value) status=value end}},
-      ranking_policy="joint-confidence-v1", joint_ready=true,
-      memory=memory, aliases=dictionary({}), reverse=reverse, edge_lengths={aa="\2", bb="\2"},
-      lexical_score=function() return -2 end,
-      native={lang_name="fixture", user_dict={}, query=function()
-        return {iter=function() local done=false; return function()
-          if not done then done=true; return head end
-        end end}
-      end},
-    })
-  end)
-  local ok, first = coroutine.resume(stream)
-  check(ok and first.text == "甲丁" and first._end == 4 and not failed_pending,
-    "first page uses successful complete-path personalization before pending reads")
-  local pending
-  while coroutine.status(stream) ~= "dead" do
-    local resumed, candidate = coroutine.resume(stream)
-    assert(resumed, candidate)
-    if candidate and candidate._end == 2 then pending = candidate end
+  local function generate(raw, change)
+    local visits = {}
+    return function(start)
+      visits[#visits+1] = start
+      local edges = {}
+      for n=1, math.min(4, #raw-start) do
+        local keys = raw:sub(start+1, start+n)
+        for j=1, n do
+          local glyph = ({"甲","乙","丙","丁"})[j]
+          edges[#edges+1] = {
+            keys=keys, text=glyph, lexical=-n*2 + (j % 2), word=n>1,
+            codes={n,j}, source="fixture", native_key=keys..j,
+            shape_evidence=n-1, glyph_exact4=n==4,
+            final_shape=n==4 and start+n==#raw or nil,
+            compatibility=change==start and -50 or 0,
+          }
+        end
+      end
+      return edges
+    end, visits
   end
-  check(failed_pending and status == "personalization_unavailable",
-    "later user-read failure is reported, not hidden")
-  check(pending and pending.text == "甲" and pending.comment == "待续:bb",
-    "failed pending personalization retains a valid prefix and unconsumed keys")
-  search.user_reward = original_reward
+  local function same_path(a, b)
+    while a and b do
+      for _, name in ipairs({"score","lexical","context","finish","count","serial","shaped",
+                             "compatibility","word","fully_shaped","surface"}) do
+        if a[name] ~= b[name] then return false end
+      end
+      if a.edge and (not b.edge or a.edge.native_key~=b.edge.native_key
+          or a.edge.text~=b.edge.text or a.edge.keys~=b.edge.keys
+          or table.concat(a.edge.codes,",")~=table.concat(b.edge.codes,",")) then
+        return false
+      end
+      a,b=a.previous,b.previous
+    end
+    return not a and not b
+  end
+  local function compare(raw, change)
+    local left, visits = generate(raw, change)
+    local right, fresh_visits = generate(raw, change)
+    local cached = search.search(raw, left, nil, true, row, frontier)
+    local fresh = search.search(raw, right, nil, true, row)
+    check(table.concat(visits,",")==table.concat(fresh_visits,","), "provider order and budgets")
+    check(#cached.paths==#fresh.paths and cached.truncated_edges==fresh.truncated_edges,
+          "pending paths and limits match a cold search")
+    for i=1,#cached.paths do
+      check(same_path(cached.paths[i],fresh.paths[i]), "all path ancestry, ties and scores survive an edit")
+    end
+    reused = reused + cached.reused
+  end
+  local raw = ""
+  for i=1,35 do raw = raw..("abcd"):sub(i%4+1,i%4+1); compare(raw) end
+  local seed = 7
+  for i=1,80 do
+    seed = (seed * 16807) % 2147483647
+    local index = (seed % #raw)+1
+    local replacement = ({"", "a", "x", "pq"})[i%4+1]
+    raw = raw:sub(1,index-1) .. replacement .. raw:sub(index+1)
+    compare(raw, i%3==0 and (index%7) or nil)
+  end
+  while #raw>1 do raw=raw:sub(1,-2); compare(raw) end
+  check(reused>200, "prefix reuse exercised")
 end
 
 print(string.format("PASS joint key/text search: %d assertions (pure Lua, not librime)", checks))

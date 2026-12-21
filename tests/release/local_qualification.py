@@ -66,13 +66,14 @@ def verify(directory, source):
     with tempfile.TemporaryDirectory(prefix="xhup-local-recollect-") as temp:
         collected = Path(temp)
         for path in (directory / "native-results").iterdir():
-            if path.name != "coverage.json":
+            if path.name not in ("coverage.json", "rank-changes.tsv"):
                 shutil.copy2(path, collected / path.name)
         subprocess.run(["python3", str(ROOT / "tests/librime/audit_shards.py"), "collect",
                         "--root", str(directory / "native-input"), "--out", str(collected),
                         "--revision", source, "--run", report["run"]], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
         original = json.loads((directory / "native-results/coverage.json").read_text())
-        if json.loads((collected / "coverage.json").read_text()) != original:
+        if (json.loads((collected / "coverage.json").read_text()) != original
+                or sha(collected / "rank-changes.tsv") != sha(directory / "native-results/rank-changes.tsv")):
             raise ValueError("recollected evidence differs")
     if report["files"] != inventory(directory):
         raise ValueError("evidence changed during recollection")
@@ -85,6 +86,8 @@ def verify_build(directory, source, artifacts, version):
     if not VERSION.fullmatch(version):
         raise ValueError("expected canonical RC or stable artifact version")
     expected = {f"xhup-flow-rime-v{version}.zip", "SHA256SUMS.txt", "CANONICAL-SHA256SUMS.txt", "BUILD-INFO.txt"}
+    if int(version.split(".")[0]) >= 3:
+        expected.add(f"xhup-flow-input-method-v{version}-linux-mint-22.3-amd64.deb")
     for suffix in ("windows-x64-setup.exe", "windows-x64.msi", "macos-universal.dmg", "linux-amd64.deb", "linux-x86_64.rpm", "android-arm64.apk", "android-universal.apk"):
         expected.add(f"xhup-flow-trainer-v{version}-{suffix}")
     build = json.loads((artifacts / "BUILD-MANIFEST.json").read_text())

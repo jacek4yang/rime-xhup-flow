@@ -1,0 +1,36 @@
+{
+  "reference": {
+    "tag": "xhup-flow-v2.1.0",
+    "source": "25ccb5cc422356f51c1826c0c729a989f8336d43",
+    "zip_sha256": "4e0ad3109092cb2362cfbb50e184f7fe2974caa810d3a657b96cc056f2e69a68",
+    "build_manifest_sha256": "a14d6c70e2acc959ce98a4fdc4969387a1f6f55b21c865bdb97f3c9e8d07f64c",
+    "runtime_manifest_sha256": "477114bb22aa355e06677cbbb4dfe31b7cf6443e966dbde3a1dcdb570ab4d64f",
+    "host": "Ubuntu 26.04.1 x86_64, i5-1240P, 38 GiB, CPU 2",
+    "runtime": "librime 1.16.1, stock librime-plugin-lua 1.16.1+dfsg1~git20250707-1build1, Lua 5.4.8",
+    "plugin_sha256": "b6bbf0c499da589ccb0ed8f0ad6f692dd12eb2f12541c125dcaf2767d95027f2",
+    "joint": "on",
+    "page_size": 5,
+    "performance": "Four processes, three sustained rounds per process, 1188 events each, empty state, learning and hints on. Median of nearest-rank per-process percentiles in ms.",
+    "all_trials_ms": [[5.79,10.20,11.80],[5.51,9.72,10.99],[5.36,9.57,11.45],[6.65,35.37,48.30]],
+    "startup_ms": 97.847,
+    "peak_rss_kib": 67952,
+    "key_to_menu_ms": {
+      "all": [5.648,9.96,11.627],
+      "short": [2.278,6.127,6.127],
+      "mixed": [2.945,4.021,4.776],
+      "long": [4.567,11.18,12.92],
+      "long128": [6.612,9.837,11.475],
+      "middle": [3.377,4.222,4.93],
+      "backspace": [6.686,9.934,10.632]
+    }
+  },
+  "targets": {
+    "key_to_menu_ms": [5.648,9.96,11.627],
+    "startup_ms": 108,
+    "peak_rss_kib": 75000,
+    "quality": "Per mode and per source with empty read-only history. Use full-span ranks. No offsetting one mode with another. Review individual length strata and both directions of every change.",
+    "max_net_loss_fraction": {"space": 0.01, "top1": 0.01, "top3": 0.01, "page": 0.01, "deep": 0.01},
+    "hard_failures": 0,
+    "speed_only_observable_differences": 0
+  }
+}

@@ -1,53 +1,9 @@
 #!/usr/bin/env bash
-# XHUP Flow 引擎 runtime 审计驱动:全静态等值 / 组句 / 学习 / 持久化 /
-# 静态保护 / 学习管理端到端。
-#
-# 用法: run-flow-audit.sh <生成包目录> <全静态菜单 manifest> [xhup-cli 路径|-]
-#   [extended manifest] [open-composition manifest]
-#
-# 学习/持久化聚焦模式: XHUP_AUDIT_ONLY_LEARNING=1 run-flow-audit.sh <生成包目录>
-#   [xhup-cli 路径] —— 跳过需要全静态 manifest 的穷尽遍历(步骤 1/5),
-#   只跑组句 + 学习会话 + userdb 导出可观察性 + 重启持久化 + 学习管理,
-#   分钟级;PR 关键路径(ci.yml)与本地定位学习/导出回归使用。
-#
-# 生成包目录须含 xhup-cli generate rime 的所用生产产物。Static 仅取自
-# tests/librime/fixtures 并复制到临时对照部署。manifest 由
-# xhup-analyzer 的 --dump-static-menu-manifest 导出(全部 distinct 静态
-# exact code 及其完整有序菜单);xhup-cli 传入时执行学习管理
-# (export/reset/import)端到端验证。
-#
-# 脚本在临时目录搭建隔离部署(绝不触碰真实用户 Rime 配置),依次运行:
-#
-#   1. 全静态等值审计(干净 userdb):STATIC schema 逐码捕获完整菜单,
-#      FLOW schema 逐码断言静态前缀(仅允许已核验的 gvyt 单码例外)；
-#   2. 组句审计:fixtures 由组句词典机械拼接(2/4/8/10 词,最长 20 字),
-#      断言句子候选出现且无 auto commit;
-#   3. 学习会话:提交 Flow 组句句子,训练 xhup_flow_user;
-#   4. 重启持久化:全新进程经 userdb 导出与菜单断言学习条目仍在且可用;
-#   5. 学习后静态审计:全部 141,138 个静态 exact code
-#      逐码断言既有候选
-#      原次序、原 top1、无可见重复(仅允许已核验的 gvyt 单码例外)；
-#   6. 学习管理端到端(提供 xhup-cli 时):export → reset → 学习状态
-#      消失(导出为空)→ import 到全新部署 → 学习状态恢复。
-#
-# 学习状态可观察性(步骤 3/4/6)一律经产品同款管理路径
-# (rime_dict_manager -e / `xhup-cli learning export`)断言:静态层只存在于
-# table/prism,永不进入用户词典,故「干净 userdb 导出不含该词形」与
-# 「学习后导出含该词形且码唯一」合起来构成不可能由静态词条满足的动态证据。
-#
-# 部署说明:PRIMARY/FIXED_FIRST 是主词典 import table,已由默认
-# translator 统一编译。rime_deployer --compile 只编译默认 translator
-# 命名空间的词典;Flow/学习词典按词典在独立目录编译后拷入部署 build/
-# (同目录连续 wrapper 编译会相互干扰)。menu/page_size: 500 只存在于
-# 测试 default.custom.yaml,不写入 production schema。
-# v2 统一主词典使 Flow translator 的单进程全量查询明显变慢;两遍静态
-# 审计把同一 manifest 确定性拆成两个互斥 shard,各自在隔离部署副本上
-# 并行执行。分片前后数据行数必须严格相等,不减少任何 exact code 覆盖。
-#
-# 依赖: rime_deployer、rime_dict_manager(librime-bin)、pkg-config、
-# librime 开发头文件(librime-dev)、C 编译器。共享数据目录可用
-# RIME_SHARED_DATA_DIR 覆盖(默认 /usr/share/rime-data,需含 rime-prelude)。
-
+# The static fixture independently verifies the spelling manifest. Check all
+# full-span ranks in the production menu before and after training. Select
+# every original mapping on an empty read-only copy. Preserve the rank diff.
+# Usage: run-flow-audit.sh PACKAGE STATIC_MANIFEST [CLI|-] [EXTENDED] [OPEN]
+# XHUP_AUDIT_ONLY_LEARNING=1 run-flow-audit.sh PACKAGE [CLI]
 set -euo pipefail
 
 PACKAGE_DIR=${1:?"用法: run-flow-audit.sh <生成包目录> [静态菜单 manifest] [xhup-cli 路径]"}
@@ -139,11 +95,6 @@ EOF
   if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
     printf 'patch:\n  flow/enable_user_dict: false\n' > "$dir/xhup_flow.custom.yaml"
     printf 'patch:\n  schema_list/+ :\n    - schema: xhup_flow\n  menu/page_size: 5\n' > "$dir/default.custom.yaml"
-    if [[ "${XHUP_CORPUS_MODE:-planner}" == native-only ]]; then
-      [[ -n "${XHUP_REPLAY_CORPUS:-}" ]] || { echo "ablation requires corpus mode" >&2; exit 2; }
-      cp "$SCRIPT_DIR/../quality/corpus_native_only.lua" "$dir/lua/"
-      printf '  engine/translators/@2: lua_translator@*corpus_native_only\n' >> "$dir/xhup_flow.custom.yaml"
-    fi
   fi
   rime_deployer --compile "$dir/$schema_id.schema.yaml" "$dir" \
     "$SHARED_DATA_DIR" >/dev/null
@@ -174,7 +125,7 @@ exported_entries() {
   }' "$1"
 }
 
-# ---------- 1. 全静态等值审计(干净 userdb,两趟独立进程) ----------
+# ---------- 1. Static oracle and full-span selections ----------
 # STATIC 部署只在全量模式需要(步骤 1 的 STATIC 捕获基线)。
 if [ -z "$ONLY_LEARNING" ]; then
 static_dir=$work/static
@@ -214,7 +165,7 @@ if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
     cc $CFLAGS -std=c11 -c "$SCRIPT_DIR/runtime_corpus.c" $(pkg-config --cflags rime) -o "$work/corpus.o"
     c++ $CFLAGS -std=c++17 "$SCRIPT_DIR/candidate_match.cc" "$work/corpus.o" \
       $(pkg-config --cflags --libs rime) -ldl -o "$work/corpus"
-    "$work/corpus" "$flow_dir" "$SHARED_DATA_DIR" "$XHUP_REPLAY_CORPUS" "${XHUP_CORPUS_MODE:-planner}"
+    "$work/corpus" "$flow_dir" "$SHARED_DATA_DIR" "$XHUP_REPLAY_CORPUS"
     exit $?
   fi
   cc $CFLAGS -std=c11 "$SCRIPT_DIR/runtime_replay.c" $(pkg-config --cflags --libs rime) -o "$work/replay"
@@ -298,8 +249,9 @@ PY
   exit 0
 fi
 
-cc $CFLAGS -o "$work/audit" "$SCRIPT_DIR/runtime_flow_audit.c" \
-  $(pkg-config --cflags --libs rime)
+cc $CFLAGS -std=c11 -c "$SCRIPT_DIR/runtime_flow_audit.c" $(pkg-config --cflags rime) -o "$work/audit.o"
+c++ $CFLAGS -std=c++17 "$SCRIPT_DIR/candidate_match.cc" "$work/audit.o" \
+  $(pkg-config --cflags --libs rime) -ldl -o "$work/audit"
 
 # 审计分片数。默认 2 与历史 CI 行为一致;可用环境变量覆盖以便在**实验分支**
 # 上验证「更多分片能否缩短墙钟而不触发 OOM」——本 job 是 CI 最长的门禁
@@ -337,7 +289,11 @@ done
   exit 2
 }
 
-echo "== 全静态等值审计(干净 userdb;STATIC 捕获 → FLOW 对照) =="
+echo "== Verify original mappings, protected ranks and full-span selection =="
+readonly_dir="$work/selection"
+cp -a "$flow_dir" "$readonly_dir"
+printf 'patch:\n  flow/enable_user_dict: false\n' > "$readonly_dir/xhup_flow.custom.yaml"
+rime_deployer --compile "$readonly_dir/xhup_flow.schema.yaml" "$readonly_dir" "$SHARED_DATA_DIR" >/dev/null
 audit_pids=()
 audit_logs=()
 for ((i = 0; i < AUDIT_SHARDS; ++i)); do
@@ -347,9 +303,13 @@ for ((i = 0; i < AUDIT_SHARDS; ++i)); do
   log="$work/static-clean-$i.log"
   cp -a "$static_dir" "$static_clone"
   cp -a "$flow_dir" "$flow_clone"
+  selection_clone="$work/selection-$i"
+  cp -a "$readonly_dir" "$selection_clone"
   (
     "$work/audit" baseline-capture "$SHARED_DATA_DIR" "$static_clone" \
       "${manifest_shards[$i]}" "$capture"
+    "$work/audit" select-manifest "$SHARED_DATA_DIR" "$selection_clone" \
+      "${manifest_shards[$i]}"
     "$work/audit" baseline-compare "$SHARED_DATA_DIR" "$flow_clone" \
       "${manifest_shards[$i]}" "$capture"
   ) > "$log" 2>&1 &
@@ -467,7 +427,7 @@ run_sharded_reachability() {
     exit 2
   }
   for pid in "${pids[@]}"; do if ! wait "$pid"; then status=1; fi; done
-  for log in "${logs[@]}"; do cat "$log"; done
+  for log in "${logs[@]}"; do sed "s/^REACH /REACH $label /" "$log"; done
   [[ "$status" -eq 0 ]] || exit 1
 }
 
@@ -557,7 +517,7 @@ echo "== 重启持久化(全新进程;学习码 $(printf '%s' "$learned_codes" |
 # ---------- 5. 学习后静态审计(全部静态 exact code) ----------
 # 只在全量模式运行(需要全静态 manifest)。
 if [ -z "$ONLY_LEARNING" ]; then
-echo "== 学习后静态审计(manifest 全量) =="
+echo "== Recheck original spellings and protected ranks after learning =="
 audit_pids=()
 audit_logs=()
 for ((i = 0; i < AUDIT_SHARDS; ++i)); do

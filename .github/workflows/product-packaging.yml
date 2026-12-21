@@ -9,6 +9,7 @@ name: Product Packaging
 #   发布由 xhup-flow-rc-release.yml 复用本工作流。
 #
 # 产物(PR 模式全部为未签名审阅产物):
+# - xhup-flow-input-method-v<ver>-linux-mint-22.3-amd64.deb
 # - xhup-flow-rime-v<ver>.zip          平台中立 Rime 源包(必建)
 # - Windows:NSIS setup.exe + MSI
 # - macOS:universal DMG(aarch64 + x86_64)
@@ -130,7 +131,7 @@ jobs:
     name: Rime 源包
     needs: product-version
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     outputs:
       rime_version: ${{ steps.meta.outputs.rime_version }}
 
@@ -160,8 +161,6 @@ jobs:
           python3 tests/release/check_generated_runtime_sources.py build/rime-package \
             --target-dir /tmp/xhup-package-reference-target \
             --evidence /tmp/xhup-package-compiler.json --require-clean
-          # 与归档使用同一精确清单：新增独占配置不会与另一份硬编码计数漂移。
-          python3 tests/release/rime_archive.py verify build/rime-package
           rime_version="$(grep -m1 'version:' build/rime-package/xhup_flow.schema.yaml | sed 's/.*version:[[:space:]]*"\([^"]*\)".*/\1/')"
           [[ -n "$rime_version" ]] || { echo "::error::无法解析 Rime 包版本"; exit 1; }
           echo "rime_version=$rime_version" >> "$GITHUB_OUTPUT"
@@ -173,7 +172,24 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             librime-bin librime-dev librime-plugin-lua rime-prelude pkg-config \
             lua5.4 liblua5.4-dev libopencc-dev libgoogle-glog-dev libboost-dev \
-            libmarisa-dev libyaml-cpp-dev libx11-dev darts
+            libmarisa-dev libyaml-cpp-dev libx11-dev darts python3-yaml
+      - name: Build both input method downloads and test their exact bytes on stock Lua
+        run: |
+          python3 tests/release/rime_archive.py verify build/rime-package
+          python3 tests/release/qualify_ime.py --source "$GITHUB_SHA" --directory artifacts \
+            --create-from build/rime-package --evidence "$RUNNER_TEMP/ime-evidence"
+
+      - name: Retain installer, portable and negative probe results outside the release bundle
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ime-verification
+          path: ${{ runner.temp }}/ime-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify the supported bounded learning API separately
+        run: |
           bash tests/librime/build-supported-lua.sh /tmp/xhup-package-lua
           plugin=$(dpkg -L librime-plugin-lua | grep '/librime-lua.so$')
           test -n "$plugin"
@@ -237,9 +253,8 @@ jobs:
         run: |
           set -euo pipefail
           ver="${{ steps.meta.outputs.rime_version }}"
-          mkdir -p artifacts
-          python3 tests/release/rime_archive.py create build/rime-package \
-            "artifacts/xhup-flow-rime-v$ver.zip"
+          python3 tests/release/linux_ime.py check build/rime-package \
+            "artifacts/xhup-flow-input-method-v$ver-linux-mint-22.3-amd64.deb"
           python3 tests/release/rime_archive.py check build/rime-package \
             "artifacts/xhup-flow-rime-v$ver.zip"
           # The shared release SHA256SUMS.txt owns checksums; no extra sidecar enters sealing.
@@ -884,8 +899,8 @@ jobs:
   release-manifest:
     name: 发布清单
     needs: [rime-package, windows, macos, linux, android]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       RIME_VERSION: ${{ needs.rime-package.outputs.rime_version }}
       APP_VERSION: ${{ needs.windows.outputs.app_version }}
@@ -927,6 +942,12 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Rebuild the IME reference and verify downloaded archive and installer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends librime-dev librime-bin librime-plugin-lua rime-prelude pkg-config python3-yaml
+          python3 tests/release/qualify_ime.py --source "$GITHUB_SHA" --directory artifacts --evidence "$RUNNER_TEMP/seal-ime"
+
       - name: 生成 SHA256SUMS 与 BUILD-INFO
         run: |
           set -euo pipefail
@@ -944,6 +965,7 @@ jobs:
           fi
           expected=(
             "xhup-flow-rime-v$RIME_VERSION.zip"
+            "xhup-flow-input-method-v$RIME_VERSION-linux-mint-22.3-amd64.deb"
             "xhup-flow-trainer-v$APP_VERSION-windows-x64-setup.exe"
             "xhup-flow-trainer-v$APP_VERSION-windows-x64.msi"
             "xhup-flow-trainer-v$APP_VERSION-macos-universal.dmg"
@@ -992,6 +1014,7 @@ jobs:
               echo "平台产物: Windows(NSIS+MSI) / macOS(universal DMG) /"
               echo "  Linux(deb+rpm;AppImage 暂不构建) / Android(universal APK)"
             fi
+            echo "Linux Mint 22.3 input method  xhup-flow-input-method-v$RIME_VERSION-linux-mint-22.3-amd64.deb"
             echo "平台中立包: xhup-flow-rime-v$RIME_VERSION.zip(含 INSTALL.md 安装说明)"
             echo ""
             echo "规范数据与 Rime 源文件哈希: 见 CANONICAL-SHA256SUMS.txt"
