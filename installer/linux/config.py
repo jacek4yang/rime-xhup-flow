@@ -16,7 +16,8 @@ SWITCHES = (
     "context_ranker",
     "user_memory",
 )
-V2 = SWITCHES[:4] + ("joint_decoder",) + SWITCHES[4:]
+V1 = SWITCHES[:4]
+V2 = V1 + ("joint_decoder",) + SWITCHES[4:]
 
 
 class Conflict(ValueError):
@@ -213,7 +214,11 @@ def migrate(text, previous_schema):
         if key.split("/")[0] != "switches":
             continue
         match = re.fullmatch(r"switches/@([0-9]+)/reset", key)
-        if not match or names not in (SWITCHES, V2) or scalar(value) not in ("0", "1"):
+        if (
+            not match
+            or names not in (SWITCHES, V1, V2)
+            or scalar(value) not in ("0", "1")
+        ):
             raise Conflict(
                 "Cannot identify previous switch layout. Restore the original schema and retry."
             )

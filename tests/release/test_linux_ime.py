@@ -81,6 +81,13 @@ class Configuration(unittest.TestCase):
             )
             self.assertEqual(config.migrate(text, schema(config.SWITCHES)), text)
 
+    def test_v1_preserves_quick_hint_and_refuses_later_positions(self):
+        old = schema(("ascii_mode", "ascii_punct", "full_shape", "quick_hint"))
+        patch = "patch: {switches/@3/reset: 0}"
+        self.assertEqual(config.migrate(patch, old), patch)
+        with self.assertRaises(config.Conflict):
+            config.migrate("patch: {switches/@4/reset: 0}", old)
+
     def test_ambiguous_configuration_stops(self):
         for text in (
             "patch: {switches/@4/reset: 0}",
