@@ -70,6 +70,8 @@ for _,case in ipairs({{"gvyt","鲑","规约"},{"abcd","字","词语"}}) do
   local learned = proposal(glyph,4,"user_table",1e8)
   out = rank(code, {node(code,glyph,-22000),node(code,word,-22100)}, {{text=glyph}}, {learned})
   check(out[1].text==word and out[2]==learned,"direct word/glyph policy is spelling independent")
+  out = rank(code, {node(code,glyph,-21322),node(code,word,-22197)}, {{text=glyph}}, {})
+  check(out[1].text==glyph,"a stronger shaped character wins beyond the half-bit prior")
   out = rank(code, {node(code,glyph,-10000),node(code,word,-22100)}, {{text=glyph}}, {})
   check(out[1].text==glyph,"stronger character evidence wins")
 end

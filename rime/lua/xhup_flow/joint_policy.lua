@@ -48,12 +48,13 @@ end
 -- An exact two-syllable dictionary entry has independent lexical support.
 -- Compare it to a four-key glyph on the same reading-frequency scale. The
 -- end-of-sentence shape prior is evidence for *boundaries*, not for deciding
--- an isolated homograph. Allow one bit for the dictionary word.
+-- an isolated homograph. A direct word gets half a bit. A
+-- glyph with more than sqrt(2) times its evidence keeps the lead.
 local function adjust(row, input, direct_word)
   if row.path then
     local path = row.path
     if direct_word and #input == 4 and path.node.count == 1 and path.node.edge.source == "canonical" then
-      return path.lexical + path.context + (path.node.edge.word and 1024 or 0)
+      return path.lexical + path.context + (path.node.edge.word and 512 or 0)
     end
     return path.score
   end
