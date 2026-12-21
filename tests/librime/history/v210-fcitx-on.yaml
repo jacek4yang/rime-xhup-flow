@@ -1,0 +1,3 @@
+# Historical control, only for the verified v2.1.0 distribution.
+patch:
+  "switches/@4/reset": 1

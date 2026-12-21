@@ -5,7 +5,6 @@ Requires GTK3 development files, Fcitx5/Rime/GTK3, Xvfb, xauth, xdotool and D-Bu
 --prefix can point at authenticated distribution packages extracted without root.
 The optional cold-control burst retains the original startup failure scenario.
 """
-from pathlib import Path
 import argparse
 import hashlib
 import json
@@ -13,9 +12,11 @@ import shlex
 import subprocess
 import sys
 import sysconfig
-import tempfile
 import threading
 import time
+from pathlib import Path
+
+from isolated_fcitx import private_bus
 
 
 def run(command, **options):
@@ -107,22 +108,7 @@ Layout=
         isolated_custom_config=None,
         lua_loading="distribution librime plugin loader; no LD_PRELOAD override")
     (output / "identity.json").write_text(json.dumps(identity, indent=2) + "\n")
-    # Short, private socket path; no host service directories or secret agents.
-    with tempfile.TemporaryDirectory(prefix="xhgui-", dir="/tmp") as bus_dir:
-        bus_config = output / "session-bus.conf"
-        bus_config.write_text(f"""<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
- "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <type>session</type>
-  <listen>unix:tmpdir={bus_dir}</listen>
-  <auth>EXTERNAL</auth>
-  <policy context="default">
-    <allow own="*"/>
-    <allow send_destination="*"/>
-    <allow receive_sender="*"/>
-  </policy>
-</busconfig>
-""")
+    with private_bus(output) as bus_config:
         command = [args.prefix / "bin/xvfb-run", "-a", "-s", "-screen 0 1024x768x24 -nolisten tcp",
             "dbus-run-session", "--config-file", bus_config, "--", sys.executable, Path(__file__).resolve(),
             "--inside", "--prefix", args.prefix, "--package", args.package, "--output", output]
