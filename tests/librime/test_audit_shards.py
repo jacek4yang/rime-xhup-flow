@@ -11,6 +11,19 @@ REV = "a" * 40
 RUN = "123.1"
 
 
+def evidence(index):
+    lines = list(audit.BANNERS)
+    for phase in audit.PHASES:
+        for rows in (2 - index, 1):
+            lines.append(f"STATIC {phase} codes={rows} mappings={rows} protected=0 "
+                         "lost=0 violations=0 duplicates=0 changed=0")
+    for kind, count in (("open", 2), ("extended", 4)):
+        for shard in range(count):
+            rows = 1 + (shard == 0 and index == 0)
+            lines.append(f"REACH {kind} rows={rows} missing=0 duplicates=0 early=0 seconds=0.01")
+    return "\n".join(lines) + "\n"
+
+
 class Shards(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -21,9 +34,12 @@ class Shards(unittest.TestCase):
         (self.root / "package/xhup_flow.schema.yaml").write_text("schema")
         (self.root / "xhup-cli").write_text("synthetic executable identity")
         (self.root / "librime-lua.so").write_text("synthetic plugin identity")
+        for name in ("shortcuts", "fixed_first_shortcuts"):
+            (self.root / f"package/xhup_flow_{name}.dict.yaml").write_text("...")
         for kind in audit.KINDS:
             (self.root / f"{kind}.manifest").write_text(
-                "# comment\na\t甲\nb\t乙\nc\t丙\na\t甲\ne\t戊\n")
+                "# comment\na\t甲\nb\t乙\nc\t丙\na\t甲\ne\t戊\n"
+                + ("f\t己\ng\t庚\nh\t辛\ni\t壬\n" if kind == "extended" else ""))
         audit.partitions(self.root, 2, write=True)
         self.plan = audit.expected_plan(self.root, 2, REV, RUN)
         audit.write_json(self.root / "plan.json", self.plan)
@@ -31,18 +47,48 @@ class Shards(unittest.TestCase):
         self.out.mkdir()
         for index in range(2):
             log = self.out / f"audit-{index}.log"
-            log.write_text("\n".join(audit.BANNERS) + "\n")
+            log.write_text(evidence(index))
             audit.write_json(self.out / f"receipt-{index}.json",
                              audit.expected_receipt(self.root, self.plan, index, log))
 
     def test_all_rows_including_duplicates_and_remainder(self):
         result = audit.collect(self.root, self.out, REV, RUN)
-        self.assertEqual(result["rows"], dict.fromkeys(audit.KINDS, 5))
+        self.assertEqual(result["rows"], dict(static=5, open=5, extended=9))
         for kind in audit.KINDS:
             self.assertEqual([p["rows"] for p in self.plan["inputs"][kind]["parts"]],
-                             [3, 2])
+                             [5, 4] if kind == "extended" else [3, 2])
             self.assertEqual((self.root / f"parts/0/{kind}.manifest").read_text(),
-                             "a\t甲\nc\t丙\ne\t戊\n")
+                             "a\t甲\nc\t丙\ne\t戊\n" +
+                             ("g\t庚\ni\t壬\n" if kind == "extended" else ""))
+
+    def test_truncated_counts_and_false_pass_banners(self):
+        log = self.out / "audit-0.log"
+        original = log.read_text()
+        for change in ("\n".join(audit.BANNERS), original.replace("lost=0", "lost=1"),
+                       original.replace("mappings=2", "mappings=1"),
+                       original.replace("STATIC selected", "SKIP"),
+                       original.replace("changed=0", "changed=1"),
+                       original.replace("open rows=2", "open rows=1"),
+                       original.replace("early=0", "early=1"),
+                       original.replace("duplicates=0", "duplicates=1")):
+            log.write_text(change)
+            with self.assertRaises(ValueError):
+                audit.expected_receipt(self.root, self.plan, 0, log)
+
+    def test_reviewable_rank_diff_is_bound_to_the_manifest(self):
+        log = self.out / "audit-0.log"
+        changed = log.read_text().replace("changed=0", "changed=1", 1)
+        log.write_text(changed + "RANK\tclean\ta\t甲\t1\t3\n")
+        receipt = audit.expected_receipt(self.root, self.plan, 0, log)
+        (self.out / "receipt-0.json").write_text(json.dumps(receipt))
+        result = audit.collect(self.root, self.out, REV, RUN)
+        self.assertEqual(result["joint"]["changed"]["clean"], 1)
+        review = self.out / "rank-changes.tsv"
+        self.assertEqual(result["joint"]["rank_changes_sha256"], audit.digest(review))
+        self.assertIn("clean\ta\t甲\t1\t3\n", review.read_text())
+        log.write_text(changed + "RANK\tclean\ta\t乙\t1\t3\n")
+        with self.assertRaises(ValueError):
+            audit.expected_receipt(self.root, self.plan, 0, log)
 
     def test_missing_receipt(self):
         (self.out / "receipt-1.json").unlink()
@@ -117,7 +163,7 @@ class Shards(unittest.TestCase):
             self.assertNotIn("XHUP_AUDIT_ONLY_LEARNING", kwargs["env"])
             self.assertEqual(kwargs["env"]["XHUP_AUDIT_SHARDS"], "2")
             self.assertEqual(len(command), 7)
-            kwargs["stdout"].write("\n".join(audit.BANNERS) + "\n")
+            kwargs["stdout"].write(evidence(0))
 
         with patch.dict(audit.os.environ, {"XHUP_AUDIT_ONLY_LEARNING": "1",
                                           "XHUP_REPLAY_CORPUS": "bad"}), \

@@ -17,7 +17,7 @@ class CollectorTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.out = Path(self.temp.name) / "proofs"
-        self.decision = dict(repository="owner/repo", approved_by="owner", source_commit=SOURCE,
+        self.decision = dict(version="2.0.0", repository="owner/repo", approved_by="owner", source_commit=SOURCE,
                              ci_run=11, runtime_run=12, package_run=13)
         self.runs = {i: dict(id=i, run_attempt=2, status="completed", conclusion="success",
                             head_sha=SOURCE, head_branch="main") for i in (11, 12, 13)}

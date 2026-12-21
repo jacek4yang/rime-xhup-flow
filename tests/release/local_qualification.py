@@ -66,13 +66,14 @@ def verify(directory, source):
     with tempfile.TemporaryDirectory(prefix="xhup-local-recollect-") as temp:
         collected = Path(temp)
         for path in (directory / "native-results").iterdir():
-            if path.name != "coverage.json":
+            if path.name not in ("coverage.json", "rank-changes.tsv"):
                 shutil.copy2(path, collected / path.name)
         subprocess.run(["python3", str(ROOT / "tests/librime/audit_shards.py"), "collect",
                         "--root", str(directory / "native-input"), "--out", str(collected),
                         "--revision", source, "--run", report["run"]], check=True, cwd=ROOT, stdout=subprocess.DEVNULL)
         original = json.loads((directory / "native-results/coverage.json").read_text())
-        if json.loads((collected / "coverage.json").read_text()) != original:
+        if (json.loads((collected / "coverage.json").read_text()) != original
+                or sha(collected / "rank-changes.tsv") != sha(directory / "native-results/rank-changes.tsv")):
             raise ValueError("recollected evidence differs")
     if report["files"] != inventory(directory):
         raise ValueError("evidence changed during recollection")

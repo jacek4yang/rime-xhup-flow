@@ -110,6 +110,22 @@ struct Coverage {
     plan_sha256: String,
     partitions_completed: u64,
     rows: CoverageRows,
+    joint: Option<JointCoverage>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct JointCoverage {
+    mappings: u64,
+    protected: u64,
+    rank_changes_sha256: String,
+    changed: Changed,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Changed {
+    clean: u64,
+    learned: u64,
+    selected: u64,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -278,8 +294,10 @@ fn check(
     // The workflow must produce this file by rerunning audit_shards.py collect
     // over downloaded input + ALL sixteen logs/receipts, not by trusting a table.
     let coverage: Coverage = read_json(&context.proofs.join("coverage.json"))?;
+    let joint = super::joint_release(context.version);
+    let version = if joint { 2 } else { 1 };
     require(
-        coverage.version == 1
+        coverage.version == version
             && coverage.revision == context.source
             && coverage.run == format!("{}.{}", runtime.id, runtime.run_attempt),
         "full-audit receipt provenance mismatch",
@@ -292,6 +310,29 @@ fn check(
             && coverage.rows.open >= 1000,
         "complete native audit coverage is required",
     )?;
+    if joint {
+        let measured = coverage.joint.ok_or("missing joint coverage")?;
+        let ranks = std::fs::read(context.proofs.join("rank-changes.tsv"))
+            .map_err(|_| "missing rank diff")?;
+        let review = std::str::from_utf8(&ranks).map_err(|_| "malformed rank diff")?;
+        let mut lines = review.lines();
+        require(
+            coverage.rows.static_rows == 141138
+                && coverage.rows.extended == 1301434
+                && coverage.rows.open == 1000
+                && measured.mappings == 197719
+                && measured.protected == 2959
+                && measured.changed.selected == 0
+                && measured.rank_changes_sha256 == provenance::digest(&ranks)
+                && lines.next() == Some("phase\tcode\ttext\tlegacy_rank\tjoint_rank")
+                && lines.clone().filter(|s| s.starts_with("clean\t")).count() as u64
+                    == measured.changed.clean
+                && lines.clone().filter(|s| s.starts_with("learned\t")).count() as u64
+                    == measured.changed.learned
+                && lines.all(|s| s.starts_with("clean\t") || s.starts_with("learned\t")),
+            "incomplete joint coverage or unbound rank changes",
+        )?;
+    }
     Ok(())
 }
 

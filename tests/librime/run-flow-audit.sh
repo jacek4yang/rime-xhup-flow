@@ -427,7 +427,7 @@ run_sharded_reachability() {
     exit 2
   }
   for pid in "${pids[@]}"; do if ! wait "$pid"; then status=1; fi; done
-  for log in "${logs[@]}"; do cat "$log"; done
+  for log in "${logs[@]}"; do sed "s/^REACH /REACH $label /" "$log"; done
   [[ "$status" -eq 0 ]] || exit 1
 }
 

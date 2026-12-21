@@ -115,6 +115,71 @@ def write_json(path, value):
         stream.write("\n")
 
 
+PHASES = ("clean", "learned", "selected")
+EXPECTED = {"static": 141138, "extended": 1301434, "open": 1000}
+STATIC = re.compile(
+    r"STATIC (clean|learned|selected) codes=(\d+) mappings=(\d+) protected=(\d+)"
+    r" lost=0 violations=0 duplicates=0 changed=(\d+)"
+)
+REACH = re.compile(
+    r"REACH (open|extended) rows=(\d+) missing=0 duplicates=0 early=0 seconds=[0-9]+\.[0-9]+"
+)
+
+
+def verified_results(root, index, lines, coverage):
+    """Reconcile the C runner's measured totals with the actual partition."""
+    manifest = (root / "parts" / str(index) / "static.manifest").read_text()
+    original = [line.split("\t", 1) for line in manifest.splitlines()]
+    mappings = sum(1 + text.count("|") for _, text in original)
+    by_code = {code: text.split("|") for code, text in original}
+    assigned = set()
+    for table in ("shortcuts", "fixed_first_shortcuts"):
+        dictionary = root / "package" / f"xhup_flow_{table}.dict.yaml"
+        for row in dictionary.read_text().splitlines():
+            if "\t" not in row:
+                continue
+            text, code, *_ = row.split("\t")
+            if code in assigned or (code in by_code and by_code[code][0] != text):
+                raise ValueError("invalid protected assignment")
+            assigned.add(code)
+    protected = sum(code in assigned for code, _ in original)
+    static = {phase: [] for phase in PHASES}
+    reach = {"open": [], "extended": []}
+    changes = {phase: {} for phase in PHASES}
+    for line in lines:
+        if line.startswith("STATIC "):
+            match = STATIC.fullmatch(line)
+            if not match:
+                raise ValueError("incomplete or failed static results")
+            static[match[1]].append(tuple(map(int, match.groups()[1:])))
+        elif line.startswith("REACH "):
+            match = REACH.fullmatch(line)
+            if not match:
+                raise ValueError("incomplete or failed reachability results")
+            reach[match[1]].append(int(match[2]))
+        elif line.startswith("RANK\t"):
+            _, phase, code, text, before, after = line.split("\t")
+            before, after = int(before), int(after)
+            key = (code, text)
+            if (phase not in ("clean", "learned") or key in changes[phase]
+                    or not 1 <= before <= len(by_code.get(code, ()))
+                    or by_code[code][before - 1] != text or after < 1
+                    or before == after or (code in assigned and 1 in (before, after))):
+                raise ValueError("invalid individual rank change")
+            changes[phase][key] = (before, after)
+    for phase, records in static.items():
+        if (len(records) != 2 or any(row[0] <= 0 for row in records)
+                or tuple(map(sum, zip(*records))) != (
+                    coverage["static"]["rows"], mappings, protected, len(changes[phase]))):
+            raise ValueError(f"partial {phase} traversal or missing rank evidence")
+    for kind, records in reach.items():
+        if (len(records) != {"open": 2, "extended": 4}[kind] or min(records) <= 0
+                or sum(records) != coverage[kind]["rows"]):
+            raise ValueError(f"partial {kind} traversal")
+    return {"mappings": mappings, "protected": protected,
+            "changed": {phase: len(changes[phase]) for phase in PHASES}}
+
+
 def expected_receipt(root, plan, index, log):
     if not 0 <= index < plan["count"]:
         raise ValueError("invalid partition index")
@@ -123,12 +188,13 @@ def expected_receipt(root, plan, index, log):
         raise ValueError("missing or duplicate full-audit completion")
     if any(line.startswith("FAIL") or "NOT RUN" in line for line in lines):
         raise ValueError("failed/skipped audit evidence")
-    return {"version": 1, "plan_sha256": digest(root / "plan.json"),
+    coverage = {kind: plan["inputs"][kind]["parts"][index] for kind in KINDS}
+    return {"version": 2, "plan_sha256": digest(root / "plan.json"),
+            "measured": verified_results(root, index, lines, coverage),
             "revision": plan["revision"], "run": plan["run"], "index": index,
             "count": plan["count"], "exit_code": 0,
             "log_sha256": digest(log),
-            "coverage": {kind: plan["inputs"][kind]["parts"][index]
-                         for kind in KINDS}}
+            "coverage": coverage}
 
 
 def execute(root, out, revision, run, index):
@@ -166,11 +232,24 @@ def collect(root, out, revision, run):
     if {p.name for p in out.glob("audit-*.log")} != {
             f"audit-{i}.log" for i in range(plan["count"])}:
         raise ValueError("missing/extra log")
+    results = []
+    changes = []
     for i in range(plan["count"]):
         receipt = json.loads((out / f"receipt-{i}.json").read_text())
         if receipt != expected_receipt(root, plan, i, out / f"audit-{i}.log"):
             raise ValueError("receipt does not match complete partition")
-    return {"version": 1, "revision": revision, "run": run,
+        results.append(receipt["measured"])
+        changes.extend(line[5:] for line in (out / f"audit-{i}.log").read_text().splitlines()
+                       if line.startswith("RANK\t"))
+    review = out / "rank-changes.tsv"
+    review.write_text("phase\tcode\ttext\tlegacy_rank\tjoint_rank\n" +
+                      "".join(line + "\n" for line in sorted(changes)))
+    return {"version": 2, "revision": revision, "run": run,
+            "joint": {"mappings": sum(p["mappings"] for p in results),
+                      "protected": sum(p["protected"] for p in results),
+                      "rank_changes_sha256": digest(review),
+                      "changed": {phase: sum(p["changed"][phase] for p in results)
+                                  for phase in PHASES}},
             "plan_sha256": digest(root / "plan.json"),
             "partitions_completed": plan["count"],
             "rows": {kind: plan["inputs"][kind]["rows"] for kind in KINDS}}
@@ -189,8 +268,10 @@ def main():
     root = args.root.resolve()
     if args.mode == "prepare":
         partitions(root, args.count, write=True)
-        write_json(root / "plan.json",
-                   expected_plan(root, args.count, args.revision, args.run))
+        plan = expected_plan(root, args.count, args.revision, args.run)
+        if {kind: plan["inputs"][kind]["rows"] for kind in KINDS} != EXPECTED:
+            raise ValueError("full frozen spelling and vocabulary coverage required")
+        write_json(root / "plan.json", plan)
         validate(root, args.revision, args.run)
     else:
         if args.out is None:
@@ -201,6 +282,10 @@ def main():
             execute(root, args.out, args.revision, args.run, args.index)
         else:
             report = collect(root, args.out, args.revision, args.run)
+            if report["rows"] == EXPECTED and (
+                    report["joint"]["mappings"] != 197719
+                    or report["joint"]["protected"] != 2959):
+                raise ValueError("full frozen spelling and vocabulary coverage required")
             write_json(args.out / "coverage.json", report)
             print(json.dumps(report, indent=2))
 

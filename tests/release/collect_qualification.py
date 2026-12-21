@@ -102,6 +102,11 @@ def collect(decision, destination, source):
         coverage = (results / "coverage.json").read_bytes()
         if json.loads(coverage) != json.loads((root / "native-audit-complete-coverage/coverage.json").read_bytes()):
             raise ValueError("independent coverage differs from published collector")
+        if int(decision["version"].split(".")[0]) >= 3:
+            ranks = (results / "rank-changes.tsv").read_bytes()
+            if ranks != (root / "native-audit-complete-coverage/rank-changes.tsv").read_bytes():
+                raise ValueError("rank changes differ from published collector")
+            (destination / "rank-changes.tsv").write_bytes(ranks)
         (destination / "coverage.json").write_bytes(coverage)
 
 

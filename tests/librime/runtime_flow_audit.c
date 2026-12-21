@@ -670,7 +670,7 @@ static int run_contains_manifest(const char *shared, const char *dir,
     rime->destroy_session(session);
     rime->finalize();
     double elapsed = (double)(clock() - start) / CLOCKS_PER_SEC;
-    printf("----\n可达性审计:%ld rows,missing %ld,duplicate %ld,auto commit %ld,%.2fs\n",
+    printf("----\nREACH rows=%ld missing=%ld duplicates=%ld early=%ld seconds=%.2f\n",
            rows, missing, duplicates, auto_commits, elapsed);
     return failures == 0 ? 0 : 1;
 }

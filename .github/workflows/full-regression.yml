@@ -168,6 +168,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: native-audit-complete-coverage
-          path: /tmp/native-audit-results/coverage.json
+          path: |
+            /tmp/native-audit-results/coverage.json
+            /tmp/native-audit-results/rank-changes.tsv
           if-no-files-found: error
           retention-days: 14
