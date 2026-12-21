@@ -1,0 +1,159 @@
+#!/usr/bin/python3 -I
+"""Graphical per-user setup. Running as root is deliberately unsupported."""
+
+import argparse
+import locale
+from pathlib import Path
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+
+sys.path.insert(0, "/usr/lib/xhup-flow")
+from frontend import Controller
+from install import AFTER_LOGIN, run
+from journal import Paths, RESUME
+
+
+def label(english, chinese):
+    return chinese if (locale.getlocale()[0] or "").startswith("zh") else english
+
+
+TITLE = label("XHUP Flow Input Method", "XHUP Flow 输入法")
+SIGN_IN = label("Sign out and back in to finish selecting Fcitx5. Setup will reopen automatically.",
+                "请注销并重新登录以启用 Fcitx5。向导将自动完成设置。")
+FIRST = label("Choose Rime in Fcitx5. In Rime, select XHUP Flow with F4. "
+              "Type jqunihc and press Space to enter 就是你好.",
+              "在 Fcitx5 选择中州韵，按 F4 选择 XHUP Flow。输入 jqunihc 后按空格，应上屏“就是你好”。")
+PAUSED = label("Learning is paused. Your dictionary is preserved. The installed Lua plugin "
+               "must support bounded learning to save new choices.",
+               "学习已暂停，原词库已保留。保存新选择需要支持限额学习的 Lua 插件。")
+READY = label("Joint decoding verified.", "已验证联合解码。")
+ABOUT = label("For this login only. Setup checks Lua and backs up changed files. "
+              "Finish typing first. Fcitx5 will restart.",
+              "仅更改当前用户。安装前将检查 Lua 并备份受影响的文件。请先完成输入，Fcitx5 将重新启动。")
+
+
+class Window(Gtk.Window):
+    def __init__(self, resume):
+        super().__init__(title=TITLE)
+        self.set_default_size(525, 280)
+        self.set_border_width(24)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_icon_name("input-keyboard")
+        self.running = False
+        self.connect("delete-event", lambda *_: self.running)
+        self.connect("destroy", Gtk.main_quit)
+        layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        self.add(layout)
+        heading = Gtk.Label(xalign=0)
+        heading.set_markup("<span size='x-large' weight='bold'>XHUP Flow</span>   Fcitx5 / Rime")
+        layout.pack_start(heading, False, False, 0)
+        self.body = Gtk.Label(xalign=0, yalign=0, selectable=True, wrap=True, max_width_chars=56)
+        layout.pack_start(self.body, True, True, 0)
+        self.indicator = Gtk.Spinner()
+        layout.pack_start(self.indicator, False, False, 0)
+        self.row = Gtk.Box(spacing=8)
+        layout.pack_end(self.row, False, False, 0)
+        self.paths, self.controller = Paths.current(), Controller()
+        self.body.set_text(ABOUT)
+        login = self.controller.needs_login()
+        if login:
+            self.body.set_text(ABOUT + "\n\n" +
+                               label("Install also selects Fcitx5 for this account. A new login is required.",
+                                     "安装将为当前账户选择 Fcitx5。请在完成后注销并重新登录。"))
+        self.button(label("Roll back", "回滚"), "rollback")
+        self.button(label("Remove for me", "为我卸载"), "remove")
+        install = self.button(label("Install and select Fcitx5", "安装并选择 Fcitx5") if login else
+                              label("Install or repair", "安装或修复"), "install")
+        install.get_style_context().add_class("suggested-action")
+        self.show_all()
+        if resume:
+            if self.paths.contents(RESUME) != AFTER_LOGIN:
+                GLib.idle_add(self.close)
+            elif self.controller.needs_login():
+                self.body.set_text(SIGN_IN + "\n\n" + ABOUT)
+            else:
+                GLib.idle_add(self.begin, "install")
+
+    def button(self, text, action):
+        button = Gtk.Button.new_with_label(text)
+        button.connect("clicked", lambda *_: self.begin(action))
+        self.row.pack_end(button, False, False, 0)
+        return button
+
+    def begin(self, action):
+        if self.running:
+            return False
+        if action != "install":
+            dialog = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                       buttons=Gtk.ButtonsType.OK_CANCEL, text=label(
+                                           "Restore the last backup?" if action == "rollback" else
+                                           "Remove XHUP Flow from this account?",
+                                           "恢复上一份备份？" if action == "rollback" else "从当前账户卸载 XHUP Flow？"))
+            dialog.format_secondary_text(ABOUT)
+            response = dialog.run()
+            dialog.destroy()
+            if response != Gtk.ResponseType.OK:
+                return False
+        self.running = True
+        self.row.set_sensitive(False)
+        self.body.set_text(label("Checking files and deploying Rime. Keep this window open.",
+                                 "正在检查文件并部署方案，请保持窗口开启。"))
+        self.indicator.start()
+        threading.Thread(target=self.worker, args=(action,)).start()
+        return False
+
+    def worker(self, action):
+        try:
+            self.controller = Controller()
+            result = run(self.paths, self.controller, action)
+            text = {
+                "recovered": label("Interrupted changes were restored. Run setup again.",
+                                   "已恢复上次中断的更改，请重新安装。"),
+                "remove": label("Removed for this account. User dictionaries and backups remain.",
+                                "已为当前账户卸载，用户词库和备份已保留。"),
+                "rollback": label("The previous installation was restored.", "已恢复上一版安装。")
+            }.get(result)
+            if not text:
+                text = READY + "\n" + (SIGN_IN if self.controller.login else FIRST)
+                if result not in ("ready", "off"):
+                    text += "\n\n" + PAUSED + " (" + result + ")"
+            elif self.controller.login_reverted:
+                text += "\n" + label("Sign out and back in.", "请注销并重新登录。")
+            text += "\n\n" + label("Backups", "备份") + "  " + str(self.paths.state)
+        except Exception as error:
+            text = label("Setup could not finish. Review the issue below, then repair or roll back.",
+                         "安装未完成。请检查以下问题，然后修复或回滚。") + "\n\n" + str(error)
+        GLib.idle_add(self.done, text)
+
+    def done(self, text):
+        self.indicator.stop()
+        self.body.set_text(text)
+        self.running = False
+        self.row.set_sensitive(True)
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--resume", action="store_true")
+    args = parser.parse_args()
+    try:
+        window = Window(args.resume)
+    except Exception as error:
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
+                                   text=TITLE)
+        dialog.format_secondary_text(str(error))
+        dialog.run()
+        dialog.destroy()
+        return 1
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -43,6 +43,12 @@ static int check_case(RimeApi *api, const char *keys, const char *target, int mi
     fprintf(stderr, "%s %s queries=%lu origin=%s span=%zu\n",
             ok ? "PASS" : "FAIL", keys, last.serial, last.origin, last.end);
   }
+  if (ok && !strcmp(keys, "dnirx")) {
+    char status[64] = "";
+    if (!api->get_property(s, "xhup_flow_learning_status", status, sizeof(status))
+        || !*status) ok = 0;
+    else fprintf(stdout, "learning=%s\n", status);
+  }
   api->destroy_session(s);
   return ok;
 }
