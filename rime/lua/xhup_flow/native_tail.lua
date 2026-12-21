@@ -329,20 +329,28 @@ local function initialize(env)
   end
   local joint = require("xhup_flow.joint_decoder")
   env.model_identity = assert(config:get_string("flow/joint_model_id"))
+  env.alias_identity = assert(config:get_string("flow/alias_index_id"))
+  env.joint, env.policy = joint, require("xhup_flow.joint_policy")
+  require("xhup_flow.context_ranker").init(env)
+  env.joint_ready = true
+end
+
+-- Opening the large read-only alias prism is unnecessary for control keys.
+-- This Memory has no writer, callback or user history. Validate its identity
+-- before publishing any state, including a first single-letter query.
+local function open_aliases(env)
+  local legacy = env.memory.dict == nil
   local aliases = Memory(env.engine, env.engine.schema, "flow_aliases")
   assert(aliases.user_dict == nil)
   if not legacy then assert(aliases.dict and aliases.dict.loaded) end
   env.aliases = aliases
   env.reverse = ReverseDb("build/xhup_flow_alias_projection.reverse.bin")
-  local identity = config:get_string("flow/alias_index_id")
+  local identity = env.alias_identity
   assert(identity and #identity == 64 and env.reverse:lookup("__xhup_alias_identity__") == identity)
   -- Check the actual tables and reverse projection when loaded/name is
   -- not exposed by the binding. A missing capability does not waive identity.
-  probe_legacy_tables(env, aliases, joint)
-  env.lexical_cache = joint.readonly_cache(env.memory, aliases, env.reverse)
-  env.joint, env.policy = joint, require("xhup_flow.joint_policy")
-  require("xhup_flow.context_ranker").init(env)
-  env.joint_ready = true
+  probe_legacy_tables(env, aliases, env.joint)
+  env.lexical_cache = env.joint.readonly_cache(env.memory, aliases, env.reverse)
 end
 
 -- The native writer and its callback must be created on the owning Lua
@@ -359,6 +367,7 @@ local function search(input, segment, env)
   -- Only immutable projections are deferred. This leaves the frontend free
   -- to deliver startup control events. Every query, even one key, must
   -- successfully validate both projections before entering the policy.
+  if not env.lexical_cache then open_aliases(env) end
   if not env.lexical_score then
     local prefixes = require("xhup_flow.prefix_index")
     env.mixed_prefix = assert(prefixes.open(require("xhup_flow.data.mixed_prefixes"), env.prefix_identity))
