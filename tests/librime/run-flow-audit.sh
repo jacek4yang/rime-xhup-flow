@@ -139,11 +139,6 @@ EOF
   if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
     printf 'patch:\n  flow/enable_user_dict: false\n' > "$dir/xhup_flow.custom.yaml"
     printf 'patch:\n  schema_list/+ :\n    - schema: xhup_flow\n  menu/page_size: 5\n' > "$dir/default.custom.yaml"
-    if [[ "${XHUP_CORPUS_MODE:-planner}" == native-only ]]; then
-      [[ -n "${XHUP_REPLAY_CORPUS:-}" ]] || { echo "ablation requires corpus mode" >&2; exit 2; }
-      cp "$SCRIPT_DIR/../quality/corpus_native_only.lua" "$dir/lua/"
-      printf '  engine/translators/@2: lua_translator@*corpus_native_only\n' >> "$dir/xhup_flow.custom.yaml"
-    fi
   fi
   rime_deployer --compile "$dir/$schema_id.schema.yaml" "$dir" \
     "$SHARED_DATA_DIR" >/dev/null
@@ -214,7 +209,7 @@ if [[ "${XHUP_AUDIT_ONLY_REPLAY:-0}" == 1 ]]; then
     cc $CFLAGS -std=c11 -c "$SCRIPT_DIR/runtime_corpus.c" $(pkg-config --cflags rime) -o "$work/corpus.o"
     c++ $CFLAGS -std=c++17 "$SCRIPT_DIR/candidate_match.cc" "$work/corpus.o" \
       $(pkg-config --cflags --libs rime) -ldl -o "$work/corpus"
-    "$work/corpus" "$flow_dir" "$SHARED_DATA_DIR" "$XHUP_REPLAY_CORPUS" "${XHUP_CORPUS_MODE:-planner}"
+    "$work/corpus" "$flow_dir" "$SHARED_DATA_DIR" "$XHUP_REPLAY_CORPUS"
     exit $?
   fi
   cc $CFLAGS -std=c11 "$SCRIPT_DIR/runtime_replay.c" $(pkg-config --cflags --libs rime) -o "$work/replay"

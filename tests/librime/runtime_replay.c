@@ -10,6 +10,7 @@
 #include <time.h>
 #include <dlfcn.h>
 #include "profile_runtime.h"
+#include "joint_decision.h"
 
 #define LOOKUP 256
 #define HEAD 16
@@ -18,8 +19,8 @@ static RimeApi *r;
 static int failures, checks, observe;
 static void (*profile_snapshot)(struct XhupRuntimeProfile *);
 static const char *schema_id = "xhup_flow";
-static int page_only;
-static int quick_hint_enabled;
+static int page_only, disable_hints;
+static XhupDecision last_decision;
 typedef struct {
   char input[256], preedit[TEXT], menu[HEAD][TEXT];
   int count, target_rank, prefix_rank, sel_start, sel_end, page_size;
@@ -86,20 +87,11 @@ static RimeSessionId start(void) {
   long long before = now();
   RimeSessionId s = r->create_session();
   if (!s || !r->select_schema(s, schema_id)) { fputs("schema unavailable\n", stderr); exit(2); }
-  r->set_option(s, "context_ranker", 0);
-  const char *joint = getenv("XHUP_JOINT_DECODER");
-  if (joint) {
-    if (strcmp(joint, "on") && strcmp(joint, "off")) {
-      fputs("XHUP_JOINT_DECODER must be on or off\n", stderr); exit(2);
-    }
-    r->set_option(s, "joint_decoder", !strcmp(joint, "on"));
-  }
-  r->set_option(s, "quick_hint", quick_hint_enabled);
-  r->set_option(s, "user_memory", 0);
+  last_decision = (XhupDecision){0};
+  if (disable_hints) r->set_option(s, "quick_hint", False);
   fprintf(stderr, "XHUP_SESSION_START_NS %lld\n", now() - before);
 #ifdef XHUP_MEASURE_THREAD_CPU
   fprintf(stderr, "XHUP_QUICK_HINT %s\n", r->get_option(s, "quick_hint") ? "on" : "off");
-  fprintf(stderr, "XHUP_JOINT_DECODER %s\n", r->get_option(s, "joint_decoder") ? "on" : "off");
 #endif
   if (!strcmp(schema_id, "xhup_flow")) {
     char status[96] = "unavailable";
@@ -135,7 +127,7 @@ static State snapshot(RimeSessionId s, const char *target, const char *prefix) {
   }
   return out;
 }
-static State step(RimeSessionId s, const char *name, int key, const char *target, const char *prefix) {
+static State step_from(size_t start_at, RimeSessionId s, const char *name, int key, const char *target, const char *prefix) {
   struct XhupRuntimeProfile before_profile = {0}, after_profile = {0};
   if (profile_snapshot) profile_snapshot(&before_profile);
 #ifdef XHUP_MEASURE_THREAD_CPU
@@ -145,6 +137,15 @@ static State step(RimeSessionId s, const char *name, int key, const char *target
   long long elapsed = now() - before;
   State state = snapshot(s, target, prefix);
   long long probe_end = now();
+  /* Receipts are checked after the first-page timestamp. The editor can
+   * query a shorter prefix or the remaining suffix of a selected segment. */
+  if (state.input[0]) {
+    const size_t caret = r->get_caret_pos(s);
+    const size_t length = caret ? caret : strlen(state.input);
+    if (!handled || !state.count || start_at >= length ||
+        !xhup_decision(r, s, &last_decision, start_at, length - start_at, state.menu[0]))
+      check(0, "every editing query returns a fresh joint result for its active span");
+  }
   if (profile_snapshot) profile_snapshot(&after_profile);
   printf("{\"case\":"); json(name);
   printf(",\"key\":%d,\"handled\":%d,\"keypress_ns\":%lld,\"key_to_menu_ns\":%lld,\"first_page_ns\":%lld,\"bounded_probe_ns\":%lld,\"probe_only_ns\":%lld,\"page_size\":%d,\"raw\":",
@@ -166,6 +167,9 @@ static State step(RimeSessionId s, const char *name, int key, const char *target
   puts("}");
   return state;
 }
+static State step(RimeSessionId s, const char *name, int key, const char *target, const char *prefix) {
+  return step_from(0, s, name, key, target, prefix);
+}
 static int equal(const State *a, const State *b) {
   if (strcmp(a->input, b->input) || strcmp(a->preedit, b->preedit) ||
       a->count != b->count || a->target_rank != b->target_rank ||
@@ -184,9 +188,7 @@ static void selected_commit(RimeSessionId s, const State *state, const char *tar
   check(r->select_candidate(s, (size_t)state->target_rank), "native selection accepted");
   RIME_STRUCT(RimeCommit, commit);
   if (!r->get_commit(s, &commit)) {
-    r->commit_composition(s);
-    RIME_STRUCT_INIT(RimeCommit, commit);
-    if (!r->get_commit(s, &commit)) { check(0, "selection produces commit"); return; }
+    check(0, "full selection produces a commit without forced flush"); return;
   }
   printf("{\"case\":"); json(name);
   printf(",\"event\":\"selection_commit\",\"commit\":"); json(commit.text ? commit.text : "");
@@ -267,20 +269,16 @@ int main(int argc, char **argv) {
     char prior[TEXT] = "";
     if (r->get_commit(s, &early)) {
       copy(prior, sizeof(prior), early.text); r->free_commit(&early);
-      check(!strcmp(prior, sentence), "early partial commit contains only selected prefix");
+      check(0, "partial selection must not commit an incomplete composition");
     }
     const char *raw = r->get_input(s);
     check(raw && *raw && raw[strlen(raw)-1] == 'd', "partial selection preserves pending d");
-    State last = step(s, "pending-selection", 'e', "的", NULL);
+    State last = step_from(strlen(keys), s, "pending-selection", 'e', "的", NULL);
     check(last.target_rank >= 0, "pending tail can finish after selection");
     if (last.target_rank >= 0) {
       check(r->select_candidate(s, (size_t)last.target_rank), "finished tail selectable");
       RIME_STRUCT(RimeCommit, final);
       int committed = r->get_commit(s, &final);
-      if (!committed) {
-        r->commit_composition(s); RIME_STRUCT_INIT(RimeCommit, final);
-        committed = r->get_commit(s, &final);
-      }
       check(committed, "pending selection final commit");
       if (committed) {
         char joined[TEXT*2];

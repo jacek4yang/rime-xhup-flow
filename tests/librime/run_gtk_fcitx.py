@@ -68,17 +68,6 @@ Layout=
         path = destination / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    custom_text = None
-    if args.joint_decoder != "schema":
-        # This is the verified generator format, not an arbitrary YAML parser.
-        switches = contents["xhup_flow.schema.yaml"].decode().split("\nswitches:\n", 1)[1].split("\nengine:\n", 1)[0]
-        names = [line.removeprefix("  - name: ") for line in switches.splitlines()
-                 if line.startswith("  - name: ")]
-        if names.count("joint_decoder") != 1:
-            raise ValueError("expected one generated joint_decoder switch")
-        custom_text = f'patch:\n  "switches/@{names.index("joint_decoder")}/reset": {int(args.joint_decoder == "on")}\n'
-        with (destination / "xhup_flow.custom.yaml").open("x") as custom:
-            custom.write(custom_text)
     probe = Path(__file__).with_name("gtk_input_probe.c")
     flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "gtk+-3.0"], text=True))
     compile_command = ["cc", "-O2", "-Wall", "-Wextra", "-Werror", str(probe),
@@ -115,7 +104,7 @@ Layout=
         gtk_key_delivery="sync" if args.sync_mode else "distribution-default",
         input_tracing=args.trace_input,
         buffered_control_burst=args.buffered_control_burst,
-        joint_decoder=args.joint_decoder, isolated_custom_config=custom_text,
+        isolated_custom_config=None,
         lua_loading="distribution librime plugin loader; no LD_PRELOAD override")
     (output / "identity.json").write_text(json.dumps(identity, indent=2) + "\n")
     # Short, private socket path; no host service directories or secret agents.
@@ -255,8 +244,6 @@ def main():
                         help="record synthetic GTK events and the isolated D-Bus session for diagnosis")
     parser.add_argument("--buffered-control-burst", action="store_true",
                         help="diagnose controls and first character buffered together; preserves original cold case")
-    parser.add_argument("--joint-decoder", choices=("schema", "on", "off"), default="schema",
-                        help="explicit isolated user override; does not change the release package")
     parser.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.package, args.output, args.prefix = args.package.resolve(), args.output.resolve(), args.prefix.resolve()

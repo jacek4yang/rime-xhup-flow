@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ("tests/quality/run_native_corpus.py", "tests/librime/runtime_corpus.c",
            "tests/librime/runtime_replay.c", "tests/librime/candidate_match.cc",
            "tests/librime/candidate_match.h", "tests/librime/runtime_module.h",
-           "tests/librime/profile_runtime.h")
+           "tests/librime/profile_runtime.h", "tests/librime/joint_decision.h")
 
 
 def digest(path):
@@ -34,7 +34,6 @@ def main():
     parser.add_argument("--fixture-sha256", required=True)
     parser.add_argument("--plugin", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--joint-decoder", choices=("on", "off"), required=True)
     parser.add_argument("--shared", type=Path, default=Path("/usr/share/rime-data"))
     args = parser.parse_args()
     fixture, deployed, plugin, output = (path.resolve() for path in
@@ -64,12 +63,12 @@ def main():
     ]
     for command in commands:
         subprocess.run(command, cwd=ROOT, check=True)
-    command = [str(output / "corpus"), str(user), str(args.shared.resolve()), str(fixture), "planner"]
+    command = [str(output / "corpus"), str(user), str(args.shared.resolve()), str(fixture)]
     provenance = {
         "harness_commit": revision, "source_sha256": {name: digest(ROOT / name) for name in SOURCES},
         "fixture_sha256": args.fixture_sha256, "plugin_sha256": digest(plugin),
         "binary_sha256": digest(output / "corpus"), "build_commands": commands, "command": command,
-        "joint_decoder": args.joint_decoder, "quick_hint": False, "learning": False,
+        "joint_decoder": "on", "quick_hint": False, "learning": False,
         "rank_contract": "complete_raw_span_v1", "gui_acceptance": False,
         "timing_scope": "observational corpus run, not paired performance qualification",
         "platform": platform.platform(), "cpu_affinity": sorted(os.sched_getaffinity(0)),
@@ -82,8 +81,7 @@ def main():
     started = time.monotonic()
     with (output / "trace.jsonl").open("w") as stdout, (output / "stderr.log").open("w") as stderr:
         result = subprocess.run(command, cwd=ROOT, stdout=stdout, stderr=stderr,
-                                env=dict(os.environ, XHUP_LUA_LIBRARY=str(plugin),
-                                         XHUP_JOINT_DECODER=args.joint_decoder))
+                                env=dict(os.environ, XHUP_LUA_LIBRARY=str(plugin)))
     databases = [path.name for path in user.glob("*.userdb*")]
     report = {"returncode": result.returncode, "elapsed_seconds": time.monotonic() - started,
               "unexpected_user_databases": databases, "output": str(output)}

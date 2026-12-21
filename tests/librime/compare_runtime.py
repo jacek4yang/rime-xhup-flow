@@ -29,9 +29,7 @@ def main():
     parser.add_argument("--repetitions", type=int, default=10)
     parser.add_argument("--learning", choices=("on", "off"), default="off")
     parser.add_argument("--quick-hint", choices=("on", "off"), default="on")
-    parser.add_argument("--baseline-joint", choices=("on", "off", "schema"), default="schema")
-    parser.add_argument("--candidate-joint", choices=("on", "off", "schema"), default="schema")
-    parser.add_argument("--schema", choices=("xhup_flow", "xhup_flow_static"), default="xhup_flow")
+    parser.add_argument("--schema", choices=("xhup_flow",), default="xhup_flow")
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--complete-menu", action="store_true")
     parser.add_argument("--sustained", action="store_true")
@@ -39,8 +37,6 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.trials <= 100 or not 1 <= args.repetitions <= 1000:
         parser.error("trials 1..100 and repetitions 1..1000")
-    if args.schema == "xhup_flow_static" and args.learning != "off":
-        parser.error("Static has no native learning mode")
     root = Path(__file__).resolve().parent
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     script = Path(__file__).resolve()
@@ -79,8 +75,7 @@ def main():
                        "--deployed", str(output / f"{label}-source"), "--plugin", str(args.plugin),
                        "--output", str(directory), "--trials", "1", "--repetitions", str(args.repetitions),
                        "--schema", args.schema, "--learning", args.learning,
-                       "--quick-hint", args.quick_hint,
-                       "--joint-decoder", getattr(args, f"{label}_joint")]
+                       "--quick-hint", args.quick_hint]
             for enabled, flag in ((args.profile, "--profile"), (args.complete_menu, "--complete-menu"),
                                   (args.sustained, "--sustained")):
                 if enabled:

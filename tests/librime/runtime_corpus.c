@@ -6,7 +6,7 @@
 #include "candidate_match.h"
 
 int main(int argc, char **argv) {
-  if (argc != 5) return 2;
+  if (argc != 4) return 2;
   init_profile();
   FILE *fixture = fopen(argv[3], "r");
   if (!fixture) return 2;
@@ -25,13 +25,12 @@ int main(int argc, char **argv) {
           "compiled native learning disabled");
   }
   char provider[160]="";
-  check(r->config_get_string(&config, "engine/translators/@2", provider, sizeof(provider)),
+  check(r->config_get_string(&config, "engine/translators/@1", provider, sizeof(provider)),
         "compiled provider readable");
-  const int ablation = !strcmp(argv[4], "native-only");
-  check(!strcmp(argv[4], "planner") || ablation, "known evaluation mode");
-  check(!strcmp(provider, ablation ? "lua_translator@*corpus_native_only"
-                                  : "lua_translator@*xhup_flow.native_tail"),
-        "compiled provider matches reported mode");
+  check(!strcmp(provider, "lua_translator@*xhup_flow.native_tail") &&
+        !r->config_get_string(&config, "engine/translators/@2", provider, sizeof(provider)),
+        "joint policy is the sole Chinese provider");
+  disable_hints = 1;  /* Match the frozen historical corpus run. */
   r->config_close(&config);
   if (failures) return 1;
   char line[4096]; int cases=0, reached=0;
@@ -59,11 +58,10 @@ int main(int argc, char **argv) {
     }
     check(raw_ok,"corpus keeps every raw key");
     check(early_ok,"corpus never commits automatically");
-    int joint = r->get_option(s, "joint_decoder");
+    int joint = last_decision.serial >= length && failures == before;
     char joint_status[96] = "";
     r->get_property(s, "xhup_flow_joint_decoder_status", joint_status, sizeof(joint_status));
-    if (joint && !ablation)
-      check(!strcmp(joint_status, "ready") || !strcmp(joint_status, "bounded"),
+    check(joint && (!strcmp(joint_status, "ready") || !strcmp(joint_status, "bounded")),
             "joint evaluation ran the requested decoder without silent fallback");
     State undone=step(s,name,0xff08,target,NULL);
     int undo_equal=equal(&previous,&undone);
@@ -90,7 +88,7 @@ int main(int argc, char **argv) {
       selected_commit(s,&restored,target,name);
     }
     printf("{\"case\":"); json(name);
-    printf(",\"event\":\"corpus_result\",\"mode\":"); json(argv[4]);
+    printf(",\"event\":\"corpus_result\",\"mode\":"); json("joint");
     printf(",\"joint_decoder\":%s,\"joint_status\":", joint ? "true" : "false"); json(joint_status);
     printf(",\"rank_contract\":\"complete_raw_span_v1\",\"text_rank\":%d,\"text_start\":%zu,\"text_end\":%zu,\"complete_start\":%zu,\"complete_end\":%zu",
       match.text_rank, match.start, match.end, match.complete_start, match.complete_end);

@@ -98,7 +98,7 @@ def main() -> None:
     assert not list(typing.glob('*.userdb*')), 'learning-off typing created a user database'
     missing = prepare('projection-missing', False)
     (missing / 'build/xhup_flow_alias_projection.reverse.bin').unlink()
-    run(missing, 'projection-missing', '--projection-unavailable')
+    run(missing, 'projection-missing', '--damaged-runtime')
     stale = prepare('projection-stale', False)
     with (stale / 'xhup_flow.custom.yaml').open('a') as stream:
         stream.write('  flow/alias_index_id: "' + '0' * 64 + '"\n')
@@ -106,7 +106,7 @@ def main() -> None:
         subprocess.run(['rime_deployer', '--compile', str(stale / 'xhup_flow.schema.yaml'),
                         str(stale), str(args.shared_data_dir)],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
-    run(stale, 'projection-stale', '--projection-unavailable')
+    run(stale, 'projection-stale', '--damaged-runtime')
     for user in (missing, stale):
         assert not list(user.glob('*.userdb*')), 'unavailable projection created a user database'
     learning = prepare('learning', True)
@@ -114,21 +114,15 @@ def main() -> None:
     exported(learning, 'first-choice', 1)
     run(learning, 'restarted-choice', '--learned')
     exported(learning, 'restarted-choice', 2)
-    # Preserve the real native Sentence's learning semantics, not the incidental
-    # single-Phrase record layout of an unconditionally promoted joint candidate.
-    # The control actually selects the same input with joint search disabled.
-    control = prepare('compound-native-control', True)
+    # A matching sentence must retain both original component codes. The
+    # native update clock exposes duplicate writer registration.
     compound = prepare('compound', True)
-    for label in ('compound-choice', 'compound-restart'):
-        run(control, label + '-native', '--native-compound')
+    for expected, label in enumerate(('compound-choice', 'compound-restart'), 1):
         run(compound, label, '--learn-compound')
-        expected_lines, expected_records = export_state(control, label + '-native')
-        actual_lines, actual_records = export_state(compound, label)
-        assert sorted(actual_records) == sorted(expected_records), f'{label}: native learning records changed'
-        for prefix in ('#@/tick\t', '#@/db_name\t'):
-            assert [line for line in actual_lines if line.startswith(prefix)] == [
-                line for line in expected_lines if line.startswith(prefix)
-            ], f'{label}: native update clock or persistent identity changed'
+        lines, records = export_state(compound, label)
+        assert sorted(records) == sorted([['你', 'nirx', str(expected)], ['好', 'hcnz', str(expected)]])
+        assert f'#@/tick\t{2 * expected}' in lines
+        assert '#@/db_name\txhup_flow_user' in lines
     quota = prepare('quota', True, 0)
     run(quota, 'quota', '--quota')
     exported(quota, 'quota', 0)
@@ -145,7 +139,7 @@ def main() -> None:
     run(migrated, 'migration-restart', '--learned')
     exported(migrated, 'migration-restart', 2, previous)
     encoded = prepare('encoded', True)
-    run(encoded, 'encoded-seed', '--seed-legacy')
+    run(encoded, 'encoded-seed', '--seed')
     seed_export = output / 'encoded-seed.tsv'
     subprocess.run(['rime_dict_manager', '-e', 'xhup_flow_user', str(seed_export)],
                    cwd=encoded, check=True, stdout=subprocess.DEVNULL)
@@ -153,7 +147,7 @@ def main() -> None:
     assert '#@/tick\t6' in seed_lines, 'duplicate encoder paths consumed the learning quota'
     learned = [line.split('\t') for line in seed_lines if line.startswith('你好你好去\t')]
     assert len(learned) == 1 and learned[0][2] == '1', 'selected compound was not learned exactly once'
-    run(encoded, 'encoded-legacy', '--recall-legacy')
+    run(encoded, 'encoded-legacy', '--recall')
     run(encoded, 'encoded-joint', '--recall-joint')
     backup = save_snapshot(encoded)
     restored = prepare('encoded-restored', True)
