@@ -1,0 +1,80 @@
+-- Test ranking and native identity separately from the live selection suite.
+dofile("tests/lua/runtime_path.lua")
+local policy = require("xhup_flow.joint_policy")
+local search = require("xhup_flow.joint_decoder")
+local checks = 0
+local function check(value, message) assert(value, message); checks = checks + 1 end
+local function stream(values)
+  return function()
+    local i = 0
+    return function() i = i + 1; return values[i] end
+  end
+end
+DictEntry = function() return {code={push=function(t,id) t[#t+1]=id end}} end
+Phrase = function(owner, kind, start, finish, entry)
+  local phrase = {start=start, _end=finish, text=entry.text, type=kind, owner=owner}
+  phrase.toCandidate = function() return phrase end
+  return phrase
+end
+local function proposal(text, finish, kind, quality)
+  return {text=text, start=7, _end=7+finish, type=kind or "table", quality=quality}
+end
+local function node(keys, text, value)
+  return { finish=#keys, count=1, score=value, lexical=value, context=0,
+           previous={}, edge={keys=keys, text=text, codes={1}, native_key="a ",
+               word=utf8.len(text)>1, source="canonical"} }
+end
+local function rank(code, nodes, exact, candidates, fixed, user)
+  local memory = {lang_name="test", dict_lookup=function() end, iter_dict=stream({})}
+  local aliases = { dict_lookup=function() end, iter_dict=stream(exact) }
+  local properties = {}
+  local env = {
+    engine={context={get_option=function() return false end,
+      set_property=function(_,name,value) properties[name]=value end}},
+    native={lang_name="test", user_dict=user, query=function() return {iter=stream(candidates)} end},
+    joint=search, fixed_first=fixed or {}, memory=memory, aliases=aliases,
+    query_count=0, user_lookup_count=0,
+  }
+  local next_item = policy.rank(code,{start=7,_end=7+#code},env,nodes,
+                                function() return {} end,false)
+  local output,seen = {},{}
+  for i=1,1000 do
+    local item, origin = next_item()
+    if not item then return output,properties end
+    check(not seen[item.text], "one visible surface")
+    check(item.start==7 and item._end>7 and item._end<=7+#code, "raw key range")
+    check(origin=="exact" or origin=="learned" or origin=="lattice" or origin=="lexical", "missing origin")
+    seen[item.text]=true
+    output[i]=item
+  end
+  error("unbounded menu")
+end
+local echoed = proposal("你好", 4, "table", -1e8)
+local rival = proposal("拟好", 4, "table", 1e8)
+local complete = {node("nihc","你好",-20),node("nihc","拟好",-2000)}
+local out = rank("nihc",complete,{}, {rival,echoed,echoed,proposal("你好",2)})
+check(out[1]==echoed and out[2]==rival and #out==2, "joint ordering keeps genuine objects")
+out = rank("nihc",complete,{}, {proposal("你好",2),proposal("假",5)})
+check(out[1].text=="你好" and out[1]._end==11 and #out==2, "partial cannot replace a complete surface")
+local partial = node("ni","你",-1)
+out = rank("nihc",{partial,node("nihc","你好",-50000)}, {}, {})
+check(out[2].text=="你" and out[2]._end==9 and out[2].comment=="待续:hc","pending span and raw remainder")
+out = rank("ni", {node("ni","泥",99999)}, {{text="你"},{text="泥"}}, {}, {ni="你"})
+check(out[1].text=="你","protected rank survives a lexical rival")
+local exact = {}
+for i=1,147 do exact[i]={text="字"..i} end
+out = rank("ni", {}, exact, {})
+check(#out==147 and out[147].text=="字147", "exact table survives the lexical shortlist")
+for _,case in ipairs({{"gvyt","鲑","规约"},{"abcd","字","词语"}}) do
+  local code, glyph, word = table.unpack(case)
+  local learned = proposal(glyph,4,"user_table",1e8)
+  out = rank(code, {node(code,glyph,-22000),node(code,word,-22100)}, {{text=glyph}}, {learned})
+  check(out[1].text==word and out[2]==learned,"direct word/glyph policy is spelling independent")
+  out = rank(code, {node(code,glyph,-10000),node(code,word,-22100)}, {{text=glyph}}, {})
+  check(out[1].text==glyph,"stronger character evidence wins")
+end
+local failed = {lookup_words=function() error("storage failure") end}
+local result, properties = rank("nihc",{complete[1],partial},{},{},nil,failed)
+check(properties.xhup_flow_learning_status=="storage_read_failed","storage failure visible")
+check(result[1].text=="你好" and result[2].text=="你","storage failure preserves both spans")
+print(string.format("PASS joint policy: %d assertions", checks))

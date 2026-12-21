@@ -25,32 +25,25 @@ for _, name in ipairs({"xhup_flow_flow.dict.yaml", "xhup_flow_user.dict.yaml"}) 
 end
 
 Segment = function(start, finish) return { start = start, _end = finish } end
-local function fixture(settings, exact)
+local function fixture(lengths, exact)
   local queries, lookups, current = {}, 0, ""
-  local config = {
-    get_bool = function(_, name)
-      if name == "flow_lookup/enable_compiled_index" then return settings.enabled end
-      return false -- learning off, including the read-only capability contract
-    end,
-    get_string = function(_, name)
-      if name == "flow_lookup/dictionary" then return settings.dictionary end
-      if name == "flow_lookup/prism" then return settings.prism end
-      if name == "flow_lookup/compiled_index_id" then
-        if settings.missing_identity then return nil end
-        return settings.identity or index.identity
-      end
-    end,
-    get_list = function() return settings.packs end,
+  local env = { engine = { context = {set_property=function() end} },
+    edge_lengths=lengths, lexical_cache={}, joint_ready=true, serial=0,
+    joint={
+      lexicon=function() return {}, {lookups=0, normalization_budget=0, truncated=0} end,
+      search=function() return {paths={}, truncated_edges=0} end
+    },
+    policy={rank=function(input, part, owner, _, alternatives)
+      alternatives(input, part, owner)
+      return function() end
+    end}
   }
-  if settings.old_api then config.get_list = nil end
-  local env = { engine = { schema = { config = config } } }
   local native = { query = function(_, query)
     queries[#queries + 1] = query
     return nil -- observe boundary requests; native candidate semantics have their own suite
   end }
-  Component = { Translator = function() return native end }
-  Component.TableTranslator = Component.Translator
-  Memory = function() return {
+  env.native = native
+  env.memory = {
     dict_lookup = function(_, code) current = code; lookups = lookups + 1 end,
     iter_dict = function()
       local done = false
@@ -58,19 +51,22 @@ local function fixture(settings, exact)
         if not done and exact[current] then done = true; return { text = "edge" } end
       end
     end,
-  } end
+  }
   yield = function() error("this fixture has no native candidates") end
-  policy.init(env)
   return env, function(input, start)
-    queries, lookups = {}, 0
-    policy.func(input, { start = start, _end = start + #input, tags = {} }, env)
+    queries, lookups = {input}, 0
+    policy.func(input, { start = start, _end = start + #input, tags = {}, has_tag=function() return true end }, env)
     return table.concat(queries, "|"), lookups
   end
 end
 
 local exact = { ni = true, hc = true, hcnz = true, nihc = true, qu = true, jbz = true }
-local env, indexed = fixture({ enabled = true, dictionary = "xhup_flow_user" }, exact)
-local _, exhaustive = fixture({ enabled = false, dictionary = "xhup_flow_user" }, exact)
+local _, indexed = fixture(index, exact)
+-- Only the oracle admits all lengths. The production index is mandatory.
+local bytes = {}
+for size = 2,policy.MAX_EDGE do bytes[#bytes+1] = string.char(size) end
+local full = table.concat(bytes)
+local _, exhaustive = fixture(setmetatable({}, {__index=function() return full end}), exact)
 -- Reuse each session across appends, backspaces and edits; the immutable index
 -- must never retain per-input negative results or alter deterministic boundaries.
 for _, input in ipairs({"jbzqu", "nihcnzqu", "nihcnznihcnzqu", string.rep("nihcnzqu", 16)}) do
@@ -91,24 +87,29 @@ check(queries == expected and reduced < original, "same plans with fewer native 
 check(indexed("nihcnzqu", 0):find("|ni hcnz qu", 1, true), "variable-length full path survives")
 check(indexed("jbzqu", 0):find("|jbz qu", 1, true), "three-plus-two path survives")
 
--- Five-key custom spellings are deliberately outside the canonical length set.
--- Each unsupported profile must retain them instead of pruning with stale data.
-for _, settings in ipairs({
-  { dictionary = "xhup_flow_user" },
-  { enabled = false, dictionary = "xhup_flow_user" },
-  { enabled = true, dictionary = "custom" },
-  { enabled = true, dictionary = "xhup_flow_user", prism = "custom" },
-  { enabled = true, dictionary = "xhup_flow_user", packs = {} },
-  { enabled = true, dictionary = "xhup_flow_user", old_api = true },
-  { enabled = true, dictionary = "xhup_flow_user", missing_identity = true },
-  { enabled = true, dictionary = "xhup_flow_user", identity = "previous-deployment" },
-}) do
-  local _, custom = fixture(settings, { aaaaa = true, qu = true })
-  check(custom("aaaaaqu", 0):find("|aaaaa qu", 1, true), "custom/legacy profile keeps exhaustive lookup")
+-- Never accept a custom namespace, pack, prism or stale index.
+for _, setting in ipairs({"dictionary", "prism", "packs", "old_api", "missing", "stale"}) do
+  local properties = {}
+  local config = {
+    get_bool=function() return false end,
+    get_list=function() if setting=="packs" then return {} end end,
+    get_string=function(_, key)
+      if key=="flow_lookup/dictionary" then return setting=="dictionary" and "custom" or "xhup_flow_user" end
+      if key=="flow_lookup/prism" and setting=="prism" then return "custom" end
+      if key=="flow_lookup/compiled_index_id" and setting~="missing" then
+        return setting=="stale" and "stale" or index.identity
+      end
+    end
+  }
+  if setting=="old_api" then config.get_list=nil end
+  Component={Translator=function() return {} end}
+  Memory=function() return {} end
+  local env = { engine = { schema={config=config}, context={
+    set_property=function(_, k,v) properties[k]=v end
+  } } }
+  policy.init(env)
+  check(not env.joint_ready and not env.edge_lengths and properties.xhup_flow_joint_decoder_status=="fault",
+        "invalid index must stop initialization: "..setting)
+  policy.fini(env)
 end
-policy.fini(env)
-env.engine.schema.config.get_bool = function() return false end
-policy.init(env)
-check(env.edge_lengths == nil, "schema reinitialization cannot retain the previous index")
-policy.fini(env)
-print("PASS native edge index: " .. checks .. " coverage and behavior assertions; lookups " .. original .. " -> " .. reduced)
+print("PASS native edge index: " .. checks .. " assertions, lookups " .. original .. " -> " .. reduced)
