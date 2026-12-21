@@ -93,11 +93,6 @@ static RimeSessionId start(void) {
 #ifdef XHUP_MEASURE_THREAD_CPU
   fprintf(stderr, "XHUP_QUICK_HINT %s\n", r->get_option(s, "quick_hint") ? "on" : "off");
 #endif
-  if (!strcmp(schema_id, "xhup_flow")) {
-    char status[96] = "unavailable";
-    r->get_property(s, "xhup_flow_learning_status", status, sizeof(status));
-    fprintf(stderr, "XHUP_LEARNING_STATUS %s\n", status);
-  }
   return s;
 }
 static State snapshot(RimeSessionId s, const char *target, const char *prefix) {
@@ -137,6 +132,11 @@ static State step_from(size_t start_at, RimeSessionId s, const char *name, int k
   long long elapsed = now() - before;
   State state = snapshot(s, target, prefix);
   long long probe_end = now();
+  if (!last_decision.serial && state.input[0]) {
+    char status[96] = "unavailable";
+    r->get_property(s, "xhup_flow_learning_status", status, sizeof(status));
+    fprintf(stderr, "XHUP_LEARNING_STATUS %s\n", status);
+  }
   /* Receipts are checked after the first-page timestamp. The editor can
    * query a shorter prefix or the remaining suffix of a selected segment. */
   if (state.input[0]) {

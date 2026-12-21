@@ -368,6 +368,7 @@ static int audit_static(const char *shared, const char *dir, const char *manifes
     RimeSessionId session;
     if (!open_session(shared, dir, "xhup_flow", &session)) return 2;
     if (select_all) {
+        if (!query_exact(session, "q", menu)) return 2;
         char status[64] = "";
         rime->get_property(session, "xhup_flow_learning_status", status, sizeof(status));
         if (strcmp(status, "off")) {

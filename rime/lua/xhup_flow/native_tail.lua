@@ -183,7 +183,7 @@ function M.fini(env)
   env.memory, env.native, env.edge_lengths = nil, nil, nil
   env.aliases, env.reverse, env.lexical_score, env.transition_score = nil, nil, nil, nil
   env.primary_full_code_split_penalty = nil
-  env.joint_ready = nil
+  env.joint_ready, env.unopened = nil, nil
   env.lexical_cache = nil
   env.policy, env.mixed_prefix, env.fixed_first = nil, nil, nil
   env.boundaries, env.boundary_count = nil, nil
@@ -352,10 +352,21 @@ local function initialize(env)
   env.joint_ready = true
 end
 
+-- An asynchronous frontend can already be forwarding unhandled control
+-- keys while creating its first Rime session. Do not hold up that event
+-- loop opening the lexicons. The very first Chinese query, including an
+-- assigned shortcut, must complete every check before it may yield.
 function M.init(env)
-  env.serial = 0
-  if not pcall(initialize, env) or not env.joint_ready then
-    fault(env, "initialization")
+  env.serial, env.unopened = 0, true
+  learning_status(env, "pending")
+end
+
+function M.prepare(env)
+  if env.unopened then
+    env.unopened = false
+    if not pcall(initialize, env) or not env.joint_ready then
+      fault(env, "initialization")
+    end
   end
 end
 
@@ -382,6 +393,7 @@ end
 
 function M.func(input, segment, env)
   if not segment:has_tag("abc") then return end
+  M.prepare(env)
   env.lookup_count, env.query_count, env.user_lookup_count = 0, 0, 0
   if not env.joint_ready or #input == 0 or input:find("[^a-z]")
       or segment._end - segment.start ~= #input then

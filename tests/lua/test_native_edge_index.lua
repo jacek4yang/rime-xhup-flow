@@ -112,7 +112,7 @@ for _, setting in ipairs({"dictionary", "prism", "packs", "old_api", "missing", 
   local env = { engine = { schema={config=config}, context={
     set_property=function(_, k,v) properties[k]=v end
   } } }
-  policy.init(env)
+  policy.init(env); policy.prepare(env)
   check(not env.joint_ready and not env.edge_lengths and properties.xhup_flow_joint_decoder_status=="fault",
         "invalid index must stop initialization: "..setting)
   policy.fini(env)

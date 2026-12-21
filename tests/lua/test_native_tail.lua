@@ -14,7 +14,7 @@ local env = { engine = { context = {
 } } }
 local part = { start = 3, _end = 5, has_tag = function(_, tag) return tag == "abc" end }
 yield = function() error("an unavailable translator cannot answer") end
-policy.init(env)
+policy.init(env); policy.prepare(env)
 policy.func("ni", part, env)
 check(properties.xhup_flow_joint_decoder_status == "fault", "unavailable API is a fault")
 check(properties.xhup_flow_decision == "", "no stale decision survives a fault")
@@ -47,7 +47,7 @@ local function learning_fixture(tick, limit, history)
   end
   Component={Translator=constructor, TableTranslator=constructor}
   Memory=function() return {} end
-  local e={engine=engine};policy.init(e)
+  local e={engine=engine};policy.init(e); policy.prepare(e)
   return e,native,function() return status end
 end
 local function learned_element(text, count, custom)
@@ -109,7 +109,7 @@ local legacy={engine={schema={config={get_bool=function(_, key)
   if key=="flow_readonly/enable_user_dict" then return false end
   return true
 end}}}}
-policy.init(legacy)
+policy.init(legacy); policy.prepare(legacy)
 check(#legacy_calls==1 and legacy.native and legacy.learning_status=="bounded_api_unavailable",
   "an older API reports that learning is unavailable")
 policy.fini(legacy)
@@ -125,17 +125,17 @@ for _, flag in ipairs({true, "missing"}) do
     end
     return true
   end
-  policy.init(legacy)
+  policy.init(legacy); policy.prepare(legacy)
   check(memory_calls == 0 and legacy.memory == nil and legacy.native ~= nil,
     "unverified lookup cannot open storage; read-only native typing survives")
   policy.fini(legacy)
 end
 legacy.engine.schema.config.get_bool=function() return nil end
-policy.init(legacy)
+policy.init(legacy); policy.prepare(legacy)
 check(#legacy_calls==3 and not legacy.native and legacy.learning_status=="readonly_config_unverified",
   "missing readonly flag fails before constructing any provider")
 legacy.engine.schema.config.get_bool=function() return true end
-policy.init(legacy)
+policy.init(legacy); policy.prepare(legacy)
 check(#legacy_calls==3 and not legacy.native,"customized writable fallback rejected")
 local legacy_tick,old_writer,old_status=learning_fixture(nil,65536)
 check(legacy_tick.native~=old_writer and old_status()=="bounded_api_unavailable",
@@ -145,6 +145,6 @@ local corrupt_tick,bad_writer,bad_status=learning_fixture(math.huge,65536)
 check(corrupt_tick.native~=bad_writer and bad_status()=="storage_unverified","infinite tick fails closed")
 local unavailable,writer,storage_status=learning_fixture(0,65536)
 writer.user_dict=nil
-policy.init(unavailable)
+policy.init(unavailable); policy.prepare(unavailable)
 check(storage_status()=="storage_unavailable","missing storage is not learning-off evidence")
 print(string.format("PASS joint adapter and bounded writer: %d assertions (Lua stubs, not librime)",checks))
