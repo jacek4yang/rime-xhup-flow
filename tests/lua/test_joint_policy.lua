@@ -20,7 +20,7 @@ local function proposal(text, finish, kind, quality)
   return {text=text, start=7, _end=7+finish, type=kind or "table", quality=quality}
 end
 local function node(keys, text, value)
-  return { finish=#keys, count=1, score=value, lexical=value, context=0,
+  return { finish=#keys, surface=text, count=1, score=value, lexical=value, context=0,
            previous={}, edge={keys=keys, text=text, codes={1}, native_key="a ",
                word=utf8.len(text)>1, source="canonical"} }
 end
@@ -53,8 +53,40 @@ end
 local echoed = proposal("你好", 4, "table", -1e8)
 local rival = proposal("拟好", 4, "table", 1e8)
 local complete = {node("nihc","你好",-20),node("nihc","拟好",-2000)}
+local describe, expanded = search.describe, 0
+search.describe = function(...)
+  expanded = expanded + 1
+  return describe(...)
+end
 local out = rank("nihc",complete,{}, {rival,echoed,echoed,proposal("你好",2)})
 check(out[1]==echoed and out[2]==rival and #out==2, "joint ordering keeps genuine objects")
+check(expanded==0, "genuine objects do not need a second materialization")
+local function chain()
+  local first = node("ni","你",-200)
+  first.edge.codes, first.edge.native_key = {21,22}, "ni rx "
+  local last = node("hc","好",-500)
+  last.previous, last.count, last.surface, last.finish = first, 2, "你好", 4
+  last.edge.codes, last.edge.native_key = {23}, "hao "
+  return last
+end
+do
+  local queries = {}
+  local dictionary = {
+    lookup_words=function(_, code, prediction, bound)
+      queries[#queries+1] = code
+      assert(prediction and bound==1)
+      return {iter=stream({})}
+    end
+  }
+  local n = chain()
+  local learned = rank("nihc",{n},{},{echoed},nil,dictionary)
+  check(#queries==1 and queries[1]=="ni rx hao \t你好", "preserve multi-code key and text")
+  check(learned[1]==echoed and expanded==0, "personalize without rebuilding a phrase")
+  local built = rank("nihc",{n},{},{},nil,dictionary)
+  check(expanded==1 and built[1].preedit=="ni hc", "expand the visible lattice path once")
+  check(n.user==nil and #queries==2, "reread user state without mutating shared evidence")
+end
+search.describe = describe
 out = rank("nihc",complete,{}, {proposal("你好",2),proposal("假",5)})
 check(out[1].text=="你好" and out[1]._end==11 and #out==2, "partial cannot replace a complete surface")
 local partial = node("ni","你",-1)

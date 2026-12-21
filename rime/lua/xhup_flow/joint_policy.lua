@@ -61,19 +61,19 @@ end
 -- an isolated homograph. A direct word gets half a bit. A
 -- glyph with more than sqrt(2) times its evidence keeps the lead.
 local function adjust(row, input, direct_word)
-  if row.path then
-    local path = row.path
-    if direct_word and #input == 4 and path.node.count == 1 and path.node.edge.source == "canonical" then
-      return path.lexical + path.context + (path.node.edge.word and 512 or 0)
+  if row.node then
+    local node = row.node
+    if direct_word and #input == 4 and node.count == 1 and node.edge.source == "canonical" then
+      return node.lexical + node.context + (node.edge.word and 512 or 0)
     end
-    return path.score
+    return node.score
   end
   return row.lexical
 end
 
 local function score(row, input, direct_word)
   local value = adjust(row, input, direct_word) or -32768 * #input
-  local path = row.path
+  local node = row.node
   -- Credit agreement with the canonical segmentation. Verified shape and
   -- contextual reward remain in the path score even when providers disagree.
   if row.canonical then value = value + 1024 + math.min(2, row.complete or 0) * 3072 end
@@ -87,7 +87,7 @@ local function score(row, input, direct_word)
       value = math.max(value, -12288) + 4096 - prior
     end
   end
-  if path then value = value + path.user end
+  if node then value = value + row.user end
   if row.learned then value = math.max(value, 0) end
   return value
 end
@@ -99,12 +99,12 @@ local function protect_collision(input, rows, fixed)
   if #input ~= 4 or fixed[input] then return end
   local glyph, word
   for _, row in ipairs(rows) do
-    local path = row.path
-    if path and path.node.count == 1 and path.node.finish == 4
-        and path.node.edge.source == "canonical" then
+    local node = row.node
+    if node and node.count == 1 and node.finish == 4
+        and node.edge.source == "canonical" then
       local value = adjust(row, input, true)
       if row.glyph and row.exact == 1 then glyph = value end
-      if path.node.edge.word and (not word or value > word.value) then
+      if node.edge.word and (not word or value > word.value) then
         word = { value = value, row = row }
       end
     end
@@ -116,16 +116,16 @@ local function personalize(env, rows)
   local user = env.native.user_dict
   if not user then return end
   for _, row in ipairs(rows) do
-    if row.path then
+    if row.node then
       env.user_lookup_count = env.user_lookup_count + 1
-      local success, reward = pcall(env.joint.user_reward, row.path, user)
+      local success, reward = pcall(env.joint.node_reward, row.node, user)
       if not success then
-        for _, item in ipairs(rows) do if item.path then item.path.user = 0 end end
+        for _, item in ipairs(rows) do if item.node then item.user = 0 end end
         env.engine.context:set_property("xhup_flow_learning_status", "storage_read_failed")
         env.learning_status = "storage_read_failed"
         return
       end
-      row.path.user = reward
+      row.user = reward
     end
   end
 end
@@ -166,13 +166,13 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     return row
   end
   local function offer_node(node)
-    local path = env.joint.describe(input, node, start, false, env.native.user_dict ~= nil)
-    local row = record(path.text, path.finish)
-    if row and not row.path then
-      path.user = 0
-      row.path = path
+    -- The lattice already proved each span and surface. Expand a native
+    -- phrase only for a requested row without a genuine lexical candidate.
+    local row = record(node.surface, start + node.finish)
+    if row and not row.node then
+      row.node, row.user = node, 0
       if node.count == 1 and node.edge.source == "canonical" and node.edge.word then
-        direct_words[path.finish] = true
+        direct_words[row.finish] = true
       end
     end
   end
@@ -214,7 +214,7 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     if kind == "user_table" then row.learned = true end
     if not row.native or kind == "user_table" or
         (kind == "sentence" and not row.learned) then row.native = candidate end
-    if not row.path and not row.lexical then
+    if not row.node and not row.lexical then
       row.lexical = lexical_score(used, candidate, env, readings)
     end
     -- A verified sequence of complete primary spellings is stronger evidence
@@ -282,8 +282,9 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     local row = ranked[index]
     if not row then return end
     local candidate = row.native
-    if not candidate and row.path then
-      candidate = env.joint.candidate(row.path, env.memory, env.native.lang_name, row.score)
+    if not candidate and row.node then
+      local path = env.joint.describe(input, row.node, start, false, false)
+      candidate = env.joint.candidate(path, env.memory, env.native.lang_name, row.score)
     elseif not candidate then
       local phrase = Phrase(env.aliases, "table", start, row.finish, row.alias)
       phrase.preedit = input
@@ -291,7 +292,7 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
     end
     if row.finish < finish then candidate.comment = "待续:" .. input:sub(row.finish - start + 1) end
     local origin = row.learned and "learned" or row.exact and "exact"
-      or row.path and "lattice" or "lexical"
+      or row.node and "lattice" or "lexical"
     return candidate, origin
   end, bounded
 end

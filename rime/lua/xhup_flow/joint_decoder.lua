@@ -876,25 +876,39 @@ end
 -- A trailing space + TAB separates canonical syllables from the target text.
 -- Predictive mode makes the native limit apply even to exact code matches.
 -- Only a byte-exact code/text record with an actual commit can affect ranking.
-function M.user_reward(path, dictionary)
-  if not dictionary then return 0 end
-  assert(#path.codes > 0 and #path.codes <= 1024, "native code budget exceeded")
-  -- Each chunk was decoded from the real native ID, never the typed alias.
-  -- Allocate a DictEntry only after ranking and text deduplication, in candidate().
-  local code = path.canonical_key
+local function reward(dictionary, count, code, text, score)
+  assert(count > 0 and count <= 1024, "native code budget exceeded")
   assert(type(code) == "string" and code:byte(-1) == 32, "missing canonical user key")
-  local found = dictionary:lookup_words(code .. "\t" .. path.text, true, 1)
+  local found = dictionary:lookup_words(code .. "\t" .. text, true, 1)
   for learned in found:iter() do
-    if learned.text == path.text and learned.custom_code == code
+    if learned.text == text and learned.custom_code == code
       and learned.remaining_code_length == 0 and learned.commit_count > 0
       and finite(learned.weight) then
       -- Reuse librime's decayed user probability, including its native exact
       -- credibility. No second persistence ledger or invented commit counter.
-      return math.max(0, math.floor(learned.weight * LOG_Q10) - path.score)
+      return math.max(0, math.floor(learned.weight * LOG_Q10) - score)
     end
     break
   end
   return 0
+end
+
+function M.user_reward(path, dictionary)
+  if not dictionary then return 0 end
+  return reward(dictionary, #path.codes, path.canonical_key, path.text, path.score)
+end
+
+function M.node_reward(node, dictionary)
+  -- Use the same canonical chunks as describe(). Do not cache user
+  -- evidence in the lattice, including when a query repeats after a commit.
+  local current, chunks, count = node, {}, 0
+  while current.edge do
+    local edge = current.edge
+    chunks[current.count] = assert(edge.native_key, "missing canonical user key")
+    count = count + #edge.codes
+    current = current.previous
+  end
+  return reward(dictionary, count, table.concat(chunks), node.surface, node.score)
 end
 
 -- Real Phrase identity; the sole writer receives the ordinary native commit.
