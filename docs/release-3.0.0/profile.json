@@ -1,0 +1,574 @@
+{
+  "after": {
+    "backspace": {
+      "allocation_calls": {
+        "max": 2912,
+        "p50": 2366,
+        "p95": 2826,
+        "p99": 2896,
+        "sum": 909201
+      },
+      "dict_lookups": {
+        "max": 5,
+        "p50": 4,
+        "p95": 5,
+        "p99": 5,
+        "sum": 1077
+      },
+      "key_events": 390,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 624
+      }
+    },
+    "continuous": {
+      "allocation_calls": {
+        "max": 3056,
+        "p50": 1880,
+        "p95": 2794,
+        "p99": 3056,
+        "sum": 43217
+      },
+      "dict_lookups": {
+        "max": 15,
+        "p50": 2,
+        "p95": 14,
+        "p99": 15,
+        "sum": 100
+      },
+      "key_events": 24,
+      "native_queries": {
+        "max": 2,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "sum": 33
+      }
+    },
+    "extended": {
+      "allocation_calls": {
+        "max": 6351,
+        "p50": 3937,
+        "p95": 5592,
+        "p99": 6275,
+        "sum": 393580
+      },
+      "dict_lookups": {
+        "max": 36,
+        "p50": 15,
+        "p95": 35,
+        "p99": 36,
+        "sum": 1744
+      },
+      "key_events": 102,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 189
+      }
+    },
+    "long": {
+      "allocation_calls": {
+        "max": 6038,
+        "p50": 3936,
+        "p95": 5641,
+        "p99": 6038,
+        "sum": 365071
+      },
+      "dict_lookups": {
+        "max": 39,
+        "p50": 15,
+        "p95": 32,
+        "p99": 39,
+        "sum": 1520
+      },
+      "key_events": 96,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 177
+      }
+    },
+    "long-128": {
+      "allocation_calls": {
+        "max": 3148,
+        "p50": 2671,
+        "p95": 3062,
+        "p99": 3129,
+        "sum": 995994
+      },
+      "dict_lookups": {
+        "max": 8,
+        "p50": 4,
+        "p95": 5,
+        "p99": 7,
+        "sum": 1116
+      },
+      "key_events": 384,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 618
+      }
+    },
+    "middle-edit": {
+      "allocation_calls": {
+        "max": 3957,
+        "p50": 2470,
+        "p95": 3955,
+        "p99": 3957,
+        "sum": 116815
+      },
+      "dict_lookups": {
+        "max": 15,
+        "p50": 5,
+        "p95": 15,
+        "p99": 15,
+        "sum": 351
+      },
+      "key_events": 48,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 75
+      }
+    },
+    "mixed-shortcut": {
+      "allocation_calls": {
+        "max": 3297,
+        "p50": 2455,
+        "p95": 3288,
+        "p99": 3297,
+        "sum": 48554
+      },
+      "dict_lookups": {
+        "max": 22,
+        "p50": 8,
+        "p95": 22,
+        "p99": 22,
+        "sum": 197
+      },
+      "key_events": 24,
+      "native_queries": {
+        "max": 2,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "sum": 27
+      }
+    },
+    "over-limit": {
+      "allocation_calls": {
+        "max": 1362,
+        "p50": 1362,
+        "p95": 1362,
+        "p99": 1362,
+        "sum": 8171
+      },
+      "dict_lookups": {
+        "max": 5,
+        "p50": 5,
+        "p95": 5,
+        "p99": 5,
+        "sum": 30
+      },
+      "key_events": 6,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 12
+      }
+    },
+    "pending": {
+      "allocation_calls": {
+        "max": 6558,
+        "p50": 3935,
+        "p95": 5572,
+        "p99": 6558,
+        "sum": 378293
+      },
+      "dict_lookups": {
+        "max": 41,
+        "p50": 15,
+        "p95": 36,
+        "p99": 41,
+        "sum": 1702
+      },
+      "key_events": 99,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 183
+      }
+    },
+    "single": {
+      "allocation_calls": {
+        "max": 10132,
+        "p50": 932,
+        "p95": 10132,
+        "p99": 10132,
+        "sum": 13658
+      },
+      "dict_lookups": {
+        "max": 6,
+        "p50": 2,
+        "p95": 6,
+        "p99": 6,
+        "sum": 16
+      },
+      "key_events": 6,
+      "native_queries": {
+        "max": 1,
+        "p50": 0,
+        "p95": 1,
+        "p99": 1,
+        "sum": 3
+      }
+    },
+    "word-shortcut": {
+      "allocation_calls": {
+        "max": 2601,
+        "p50": 1261,
+        "p95": 2601,
+        "p99": 2601,
+        "sum": 11011
+      },
+      "dict_lookups": {
+        "max": 10,
+        "p50": 5,
+        "p95": 10,
+        "p99": 10,
+        "sum": 44
+      },
+      "key_events": 9,
+      "native_queries": {
+        "max": 2,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "sum": 9
+      }
+    }
+  },
+  "before": {
+    "backspace": {
+      "allocation_calls": {
+        "max": 17261,
+        "p50": 5956,
+        "p95": 14252,
+        "p99": 17067,
+        "sum": 2470914
+      },
+      "dict_lookups": {
+        "max": 34,
+        "p50": 9,
+        "p95": 32,
+        "p99": 34,
+        "sum": 4479
+      },
+      "key_events": 390,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 624
+      }
+    },
+    "continuous": {
+      "allocation_calls": {
+        "max": 3045,
+        "p50": 2077,
+        "p95": 2682,
+        "p99": 3045,
+        "sum": 44561
+      },
+      "dict_lookups": {
+        "max": 25,
+        "p50": 5,
+        "p95": 21,
+        "p99": 25,
+        "sum": 192
+      },
+      "key_events": 24,
+      "native_queries": {
+        "max": 2,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "sum": 33
+      }
+    },
+    "extended": {
+      "allocation_calls": {
+        "max": 25125,
+        "p50": 4141,
+        "p95": 21972,
+        "p99": 24523,
+        "sum": 660946
+      },
+      "dict_lookups": {
+        "max": 364,
+        "p50": 10,
+        "p95": 326,
+        "p99": 364,
+        "sum": 5640
+      },
+      "key_events": 102,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 189
+      }
+    },
+    "long": {
+      "allocation_calls": {
+        "max": 22248,
+        "p50": 4338,
+        "p95": 14833,
+        "p99": 22248,
+        "sum": 547308
+      },
+      "dict_lookups": {
+        "max": 316,
+        "p50": 17,
+        "p95": 192,
+        "p99": 316,
+        "sum": 3872
+      },
+      "key_events": 96,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 177
+      }
+    },
+    "long-128": {
+      "allocation_calls": {
+        "max": 17292,
+        "p50": 6155,
+        "p95": 14284,
+        "p99": 17198,
+        "sum": 2554239
+      },
+      "dict_lookups": {
+        "max": 34,
+        "p50": 9,
+        "p95": 31,
+        "p99": 33,
+        "sum": 4431
+      },
+      "key_events": 384,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 618
+      }
+    },
+    "middle-edit": {
+      "allocation_calls": {
+        "max": 3751,
+        "p50": 2460,
+        "p95": 3703,
+        "p99": 3751,
+        "sum": 113737
+      },
+      "dict_lookups": {
+        "max": 25,
+        "p50": 9,
+        "p95": 21,
+        "p99": 25,
+        "sum": 419
+      },
+      "key_events": 48,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 75
+      }
+    },
+    "mixed-shortcut": {
+      "allocation_calls": {
+        "max": 3286,
+        "p50": 2446,
+        "p95": 3240,
+        "p99": 3286,
+        "sum": 48697
+      },
+      "dict_lookups": {
+        "max": 22,
+        "p50": 10,
+        "p95": 22,
+        "p99": 22,
+        "sum": 260
+      },
+      "key_events": 24,
+      "native_queries": {
+        "max": 2,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "sum": 27
+      }
+    },
+    "over-limit": {
+      "allocation_calls": {
+        "max": 1231,
+        "p50": 1230,
+        "p95": 1231,
+        "p99": 1231,
+        "sum": 7383
+      },
+      "dict_lookups": {
+        "max": 34,
+        "p50": 34,
+        "p95": 34,
+        "p99": 34,
+        "sum": 204
+      },
+      "key_events": 6,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 12
+      }
+    },
+    "pending": {
+      "allocation_calls": {
+        "max": 21431,
+        "p50": 4246,
+        "p95": 19132,
+        "p99": 21431,
+        "sum": 603811
+      },
+      "dict_lookups": {
+        "max": 305,
+        "p50": 17,
+        "p95": 262,
+        "p99": 305,
+        "sum": 4801
+      },
+      "key_events": 99,
+      "native_queries": {
+        "max": 2,
+        "p50": 2,
+        "p95": 2,
+        "p99": 2,
+        "sum": 183
+      }
+    },
+    "single": {
+      "allocation_calls": {
+        "max": 10123,
+        "p50": 1220,
+        "p95": 10123,
+        "p99": 10123,
+        "sum": 14509
+      },
+      "dict_lookups": {
+        "max": 25,
+        "p50": 4,
+        "p95": 25,
+        "p99": 25,
+        "sum": 73
+      },
+      "key_events": 6,
+      "native_queries": {
+        "max": 1,
+        "p50": 0,
+        "p95": 1,
+        "p99": 1,
+        "sum": 3
+      }
+    },
+    "word-shortcut": {
+      "allocation_calls": {
+        "max": 2498,
+        "p50": 1501,
+        "p95": 2498,
+        "p99": 2498,
+        "sum": 11597
+      },
+      "dict_lookups": {
+        "max": 26,
+        "p50": 7,
+        "p95": 26,
+        "p99": 26,
+        "sum": 106
+      },
+      "key_events": 9,
+      "native_queries": {
+        "max": 2,
+        "p50": 1,
+        "p95": 2,
+        "p99": 2,
+        "sum": 9
+      }
+    }
+  },
+  "sources": {
+    "after": {
+      "compared_rounds": 3,
+      "cpu_affinity": [
+        2
+      ],
+      "harness_commit": "fa0526b6f11d2ecff14bdd350e0b29a98417f49c",
+      "instrumentation_sha256": {
+        "liblua5.4.so.0": "8a6adab0c8d1d7df515f70b2f5bbf9ae6c5c66c1548a8154cb12b6b099ab565d",
+        "provenance.txt": "8f08cb606dda5c2365450eb37144c767625b1aa4c22edd4385309bb53abb5282"
+      },
+      "joint_decoder_lua": "1fb218d83bb7455ce6aa9b4b39fc3d08383e185def828ae486245e8ceb37c9e6",
+      "learning": "on",
+      "menu_page_size": 5,
+      "plugin_sha256": "e0f10694b23e7e43de271fcd1a6fca36fff1a6b467a3793c7b92a06ac9a57f64",
+      "quick_hint": "on",
+      "rime_version": "1.16.1",
+      "runtime_manifest": "95da6a9af55bbebd1d8187c8ab44392195520db279d9b8f48aa459b94f6c9f24",
+      "total_rounds": 4
+    },
+    "before": {
+      "compared_rounds": 3,
+      "cpu_affinity": [
+        2
+      ],
+      "harness_commit": "0acf38c15ff07b1419cceae096e8d9bde7539fa6",
+      "instrumentation_sha256": {
+        "liblua5.4.so.0": "8a6adab0c8d1d7df515f70b2f5bbf9ae6c5c66c1548a8154cb12b6b099ab565d",
+        "provenance.txt": "8f08cb606dda5c2365450eb37144c767625b1aa4c22edd4385309bb53abb5282"
+      },
+      "joint_decoder_lua": "961fdcca2283a53672467b77cd17b56b68f0198eed99b1342a1ad701761aea4b",
+      "learning": "on",
+      "menu_page_size": 5,
+      "plugin_sha256": "e0f10694b23e7e43de271fcd1a6fca36fff1a6b467a3793c7b92a06ac9a57f64",
+      "quick_hint": "on",
+      "rime_version": "1.16.1",
+      "runtime_manifest": "24fad0f7be2731a908c11ea6b2e1e52392bf353e6a11d0c00527a9705704f802",
+      "total_rounds": 3
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "platform": "linux",
+  "source_commit": "a319a46314af3dab92e8f636a81a98d415ce7051",
+  "installer_sha256": "605400ba77f85120b711c0d9318a15375bce52b095a4f78b387855cbe1f9d3ae",
+  "build_manifest_sha256": "6d22f8418c0868d55fc12ab5622777bf9e02c3f738f28943ce656b2297f2e17a",
+  "scope": "Default asynchronous GTK3, X11 and stock Fcitx5-Rime after it is active and ready. Owner confirmed this scope. The immediate restart tests below are separate and include two failures.",
+  "other_platforms": "Windows, macOS and Android remain UNVERIFIED.",
+  "additional_tests": [
+    {
+      "name": "Forced restart, no readiness check, Mint 22.3, fresh",
+      "status": "FAIL",
+      "observations": "Rime maintenance spanned the input. Xed wrote q and a space."
+    },
+    {
+      "name": "Forced restart, no readiness check, Mint 22.3, v1 upgrade",
+      "status": "FAIL",
+      "observations": "GTK Reset arrived 4545 us after q. The preedit cleared and Xed wrote only a space. Issue #219 remains open."
+    },
+    {
+      "name": "Forced restart, no readiness check, Mint 22.3, v2 upgrade",
+      "status": "PASS",
+      "observations": "One correct commit in Xed."
+    },
+    {
+      "name": "Initial restart trace extraction",
+      "status": "CAPTURE_ERROR",
+      "observations": "A quoting error broke the analysis step on nine trials. Recovered events are included separately. None count towards the 15 subsequent ready trials."
+    }
+  ],
+  "checks": {
+    "clean_install": {
+      "status": "PASS",
+      "observations": "Opened the exact DEB with Captain in a disposable Mint 22.3 Cinnamon desktop. Accepted the dependency list and used the installed desktop entry, per-user wizard, logout and login. Setup verified joint input. Typing in its test field and Xed required no checkout, custom patch, diagnostic plugin or Trainer."
+    },
+    "schema_deployment": {
+      "status": "PASS",
+      "observations": "Verified all 88 system resources and 79 installed runtime files against the release metadata. One xhup_flow with eight existing schemes on fresh install. Repeat install preserved the schema and default patch byte for byte. A later edit caused a named conflict without modifying the edited file."
+    },
+    "joint_default": {
+      "status": "PASS",
+      "observations": "The unmodified runtime produced a fresh decision on every prefix of nine queries. dnirx made five decisions and selected a five-key lattice phrase. See packages.json for the genuine native controls, shipped probe, ZIP and decision records."
+    },
+    "flow_sentence_input": {
+      "status": "PASS",
+      "observations": "The six literal Space cases passed on the stock GTK probe and the Mint editor. Xed passed 13 cases on each of three installs before and after restart. Extra tests covered an incomplete final d on a long phrase, adding e, word and character collisions and prefix selection. No early, duplicate or residual commit in the six-case probe."
+    },
+    "frontend_controls": {
+      "status": "PASS",
+      "observations": "Tested cursor movement, middle deletion, retyping, paging, partial selection with d still live, punctuation and returning to Chinese from ASCII. Original GTK #219 cold test passed all six cases. After readiness checks, five more restarts per Mint profile gave 15/15 exact first commits. See mint-restart.tsv for failures outside this scope."
+    },
+    "legacy_reachability": {
+      "status": "PASS",
+      "observations": "16 independent partitions, 141138 codes, 197719 mappings, 2959 protected ranks. All mappings selectable with the original code. No missing or duplicate target, protected-rank or full-selection violation. See coverage.json and rank-changes.tsv."
+    },
+    "oov_reachability": {
+      "status": "PASS",
+      "observations": "All 1301434 extended and 1000 open manifest entries passed. Separate public text evaluation, including search misses and wrong first choices, is recorded in scores.tsv, changes.tsv and summary.json."
+    },
+    "context_ranker_neutrality": {
+      "status": "PASS",
+      "observations": "Production defaults passed the context audit and the session evidence tests. The default context options remain off. Deliberate first choices and selected spans were tested with the real menu."
+    },
+    "learning_persistence": {
+      "status": "PASS",
+      "observations": "Mint reported bounded_api_unavailable and preserved both old databases. Xubuntu 26.04.1 Mousepad selected item 3 for jqunihc. Only jqui nihc was added at tick 1. After restart it ranked first and Space advanced its count and tick to 2. Backup and restore in another profile changed only user_id. Separate runtime quota, learning disabled, restart and historical import checks passed."
+    },
+    "decoder_fault_recovery": {
+      "status": "PASS",
+      "observations": "The real probe rejected damaged model, projection, prefix and page resources, initialization failure, failed query and stale decision. The distribution CI tested the missing plugin. The wizard protected existing data on conflict, and recovered an interrupted upgrade on its next launch."
+    },
+    "privacy": {
+      "status": "PASS",
+      "observations": "Synthetic inputs in separate accounts only. No persistent raw input logger in the installed package. Learning-disabled and corpus profiles created no unexpected user databases. Only the selected compound was written in the two real learning trials. Capture ran only outside the product."
+    },
+    "upgrade_from_v1": {
+      "status": "PASS",
+      "observations": "Upgraded a deployed v1.0.0 profile with the former xhup_flow_static identifier. Preserved the two unrelated schemes, custom hotkeys, page size, sync sentinel and synthetic user dictionary. The compiled schema list had only the current XHUP ID."
+    },
+    "upgrade_from_v2": {
+      "status": "PASS",
+      "observations": "Upgraded a deployed v2.1.0 profile with saved OFF and positional switch patches. Killed the wizard with a pending transaction. The next launch restored original settings before retry. Removed the retired preference and verified the migrated named switch positions after upgrade."
+    },
+    "rollback_and_uninstall": {
+      "status": "PASS",
+      "observations": "Rolled back v1 and v2 upgrades in the wizard. The original settings and exported records matched byte for byte. Per-user removal preserved a later Lua edit, YAML comment and page size. Package removal left the edits intact. On Xubuntu removal preserved the original native user export byte for byte."
+    },
+    "trainer_lifecycle": {
+      "status": "PASS",
+      "observations": "Only after the Mint input tests, installed the separate 3.0.0 Linux DEB. Completed a practice item, exported a backup, closed and reopened the app, confirmed one completion at 100 percent, imported the backup and removed the system package. The exported backup remained intact."
+    }
+  }
+}
