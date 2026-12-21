@@ -156,8 +156,8 @@ jobs:
     if: >-
       ${{ always() && needs.validate.result == 'success' &&
           (needs.validate.outputs.is_rc == 'false' || needs.build.result == 'success') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read
@@ -178,6 +178,8 @@ jobs:
       PACKAGE_RUN: ${{ inputs.package_run }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: 下载本次 RC 构建
         if: needs.validate.outputs.is_rc == 'true'
         uses: actions/download-artifact@v8
@@ -234,6 +236,25 @@ jobs:
             echo "source_commit=$source_commit"
             while IFS= read -r line; do echo "acceptance_$line"; done <<< "$acc_summary"
           } >> "$GITHUB_OUTPUT"
+      - name: Verify the actual downloads from their packaging revision on stock Lua
+        env:
+          SOURCE_COMMIT: ${{ steps.bundle.outputs.source_commit }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends librime-dev librime-bin librime-plugin-lua rime-prelude pkg-config python3-yaml
+          git worktree add --detach "$RUNNER_TEMP/ime-source" "$SOURCE_COMMIT"
+          cd "$RUNNER_TEMP/ime-source"
+          python3 tests/release/qualify_ime.py --source "$SOURCE_COMMIT" \
+            --directory "$GITHUB_WORKSPACE/artifacts" --evidence "$RUNNER_TEMP/publish-ime"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-ime-evidence
+          path: ${{ runner.temp }}/publish-ime/
+          retention-days: 30
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: release-verified-payload
@@ -275,6 +296,7 @@ jobs:
           set -euo pipefail
           cd artifacts
           for f in \
+            "xhup-flow-input-method-v$RIME_VERSION-linux-mint-22.3-amd64.deb" \
             "xhup-flow-rime-v$RIME_VERSION.zip" \
             "xhup-flow-trainer-v$ARTIFACT_VERSION-windows-x64-setup.exe" \
             "xhup-flow-trainer-v$ARTIFACT_VERSION-windows-x64.msi" \
@@ -306,9 +328,6 @@ jobs:
             case "$policy" in
               full-platform-rebuilt-release-v1)
                 banner="正式版本：独立构建并重新验收当前版本字节，不重命名或晋升旧 RC 附件。" ;;
-              owner-approved-runtime-only-v2.1.0)
-                banner="正式版本（维护者批准的 v2.1.0 单次例外）：同源 CI、全量原生回归及封存校验通过。未进行完整四平台实机验收；Linux 有已知 GTK3 输入缺陷。"
-                ;;
               *) exit 1 ;;
             esac
           fi
@@ -317,9 +336,16 @@ jobs:
 
           $banner
 
-          小鹤音形输入方案与独立 Trainer。Trainer 负责训练、复习与进度备份，
-          不安装或管理 Rime。具体能力及已知限制以本次源码和验收记录为准；
-          本说明不复用历史版本的测试通过率、性能或平台验收成绩。
+          ## 安装输入法
+
+          **Linux Mint 22.3 x86_64** 下载 [XHUP Flow 输入法安装包](https://github.com/$GITHUB_REPOSITORY/releases/download/xhup-flow-v$VERSION/xhup-flow-input-method-v$RIME_VERSION-linux-mint-22.3-amd64.deb)。
+          双击并授权安装系统依赖，打开应用菜单中的「XHUP Flow 输入法」，点击「安装或修复」。
+          若显示「安装并选择 Fcitx5」，按提示注销后重新登录。在文本框里选中 Rime 的「小鹤音形」，
+          输入 \`jqunihc\` 并按空格即可得到「就是你好」。无需选择解码模式或安装 Trainer。
+          若系统 Lua 插件不支持安全写入，学习会暂停，联合解码可继续使用。
+
+          **已有 Rime 的高级用户及其他平台** 请下载 [通用方案 ZIP](https://github.com/$GITHUB_REPOSITORY/releases/download/xhup-flow-v$VERSION/xhup-flow-rime-v$RIME_VERSION.zip)，
+          按包内 INSTALL.md 检查 Lua 支持、备份并部署。Trainer 仅用于练习。
 
           ## 当前构建
 
@@ -336,18 +362,13 @@ jobs:
           | macOS | ${ACC_MACOS:-UNVERIFIED} |
           | Android | ${ACC_ANDROID:-UNVERIFIED} |
           EOF
-          if [[ "$IS_RC" == "false" && "$policy" == "owner-approved-runtime-only-v2.1.0" ]]; then
-            {
-              printf '\n## 已知限制（不是 PASS）\n\n'
-              jq -er '.limitations[] | "- " + .' artifacts/QUALIFICATION.json
-            } >> "$notes"
-          fi
           cat >> "$notes" <<EOF
 
           ## 下载资产
 
           | 文件 | 平台 | 签名状态 |
           | --- | --- | --- |
+          | \`xhup-flow-input-method-v$RIME_VERSION-linux-mint-22.3-amd64.deb\` | Linux Mint 22.3 输入法安装包 | SHA-256 校验 |
           | \`xhup-flow-rime-v$RIME_VERSION.zip\` | 平台中立 Rime 包 | SHA-256 校验 |
           | \`xhup-flow-trainer-v$ARTIFACT_VERSION-windows-x64-setup.exe\` | Windows NSIS | UNSIGNED |
           | \`xhup-flow-trainer-v$ARTIFACT_VERSION-windows-x64.msi\` | Windows MSI | UNSIGNED |
@@ -363,8 +384,8 @@ jobs:
 
           ## 安装、更新与恢复
 
-          先阅读本版本 Rime ZIP 内的 INSTALL.md（历史指南中的旧文件名不适用于此版本）。
-          输入方案需要已有 Rime 前端及部署步骤；训练器无需 Rime。
+          Mint 安装器按当前账户备份并更新。若需恢复，在应用菜单重新打开安装器，选择回滚。
+          卸载时先移除当前用户的方案，再用系统软件管理器移除 xhup-flow-ime。
           修改配置前备份，保留首次备份和用户词典，不覆盖无关方案或全局自定义项。
           Windows/macOS 安全提示须按系统正常流程处理，不应关闭系统防护。
           AppImage 不在本次产物范围内。
@@ -398,6 +419,7 @@ jobs:
             --notes-file "$RUNNER_TEMP/RELEASE-NOTES.md" \
             "${prerelease_flag[@]}" --draft \
             --target "$SOURCE_COMMIT" \
+            "xhup-flow-input-method-v$RIME_VERSION-linux-mint-22.3-amd64.deb" \
             "xhup-flow-rime-v$RIME_VERSION.zip" \
             "xhup-flow-trainer-v$ARTIFACT_VERSION-windows-x64-setup.exe" \
             "xhup-flow-trainer-v$ARTIFACT_VERSION-windows-x64.msi" \

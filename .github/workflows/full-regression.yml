@@ -42,11 +42,8 @@ jobs:
           sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends \
             librime-dev librime-bin rime-prelude pkg-config librime-plugin-lua \
             lua5.4 liblua5.4-dev libopencc-dev libgoogle-glog-dev libboost-dev \
-            libmarisa-dev libyaml-cpp-dev libx11-dev darts
+            libmarisa-dev libyaml-cpp-dev libx11-dev darts python3-yaml
           bash tests/librime/build-supported-lua.sh /tmp/xhup-supported-lua
-          plugin=$(dpkg -L librime-plugin-lua | grep '/librime-lua.so$')
-          test -n "$plugin"
-          sudo install -m 755 /tmp/xhup-supported-lua/librime-lua.so "$plugin"
       - name: 一次生成包与完整 manifests
         run: |
           mkdir /tmp/native-audit-input
@@ -65,6 +62,13 @@ jobs:
               "--dump-$option-manifest" "/tmp/$kind.second.manifest"
             cmp "/tmp/native-audit-input/$kind.manifest" "/tmp/$kind.second.manifest"
           done
+          python3 tests/release/rime_archive.py verify /tmp/native-audit-input/package
+          tests/librime/run-default.sh /tmp/native-audit-input/package /tmp/stock-default
+          tests/librime/run-faults.sh /tmp/stock-default /tmp/stock-faults
+          plugin=$(dpkg -L librime-plugin-lua | grep '/librime-lua.so$')
+          test -n "$plugin"
+          sudo install -m 755 /tmp/xhup-supported-lua/librime-lua.so "$plugin"
+          tests/librime/run-default.sh /tmp/native-audit-input/package /tmp/full-default
           cp target/debug/xhup-cli /tmp/native-audit-input/xhup-cli
           cp /tmp/xhup-supported-lua/librime-lua.so /tmp/native-audit-input/librime-lua.so
           python3 tests/librime/audit_shards.py prepare --root /tmp/native-audit-input \
