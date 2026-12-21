@@ -24,9 +24,11 @@ def label(english, chinese):
 TITLE = label("XHUP Flow Input Method", "XHUP Flow 输入法")
 SIGN_IN = label("Sign out and back in to finish selecting Fcitx5. Setup will reopen automatically.",
                 "请注销并重新登录以启用 Fcitx5。向导将自动完成设置。")
-FIRST = label("Choose Rime in Fcitx5. In Rime, select XHUP Flow with F4. "
-              "Type jqunihc and press Space to enter 就是你好.",
-              "在 Fcitx5 选择中州韵，按 F4 选择 XHUP Flow。输入 jqunihc 后按空格，应上屏“就是你好”。")
+FIRST = label("Type jqunihc and press Space to enter 就是你好. "
+              "In another app, switch to Rime with your Fcitx5 hotkey (usually Ctrl+Space). "
+              "If needed, press F4 in Rime and select XHUP Flow 小鹤音形.",
+              "输入 jqunihc 后按空格，应上屏“就是你好”。在其他应用可用 Fcitx5 快捷键"
+              "（通常是 Ctrl+空格）切换到中州韵。必要时在中州韵里按 F4 选择 XHUP Flow 小鹤音形。")
 PAUSED = label("Learning is paused. Your dictionary is preserved. The installed Lua plugin "
                "must support bounded learning to save new choices.",
                "学习已暂停，原词库已保留。保存新选择需要支持限额学习的 Lua 插件。")
@@ -79,10 +81,24 @@ class Window(Gtk.Window):
         if resume:
             if self.paths.contents(RESUME) != AFTER_LOGIN:
                 GLib.idle_add(self.close)
-            elif self.controller.needs_login():
-                self.body.set_text(SIGN_IN + "\n\n" + ABOUT)
             else:
-                GLib.idle_add(self.begin, "install")
+                self.row.set_sensitive(False)
+                self.body.set_text(label("Waiting for Fcitx5 to start.", "正在等待 Fcitx5 启动。"))
+                self.attempts = 0
+                GLib.timeout_add(350, self.after_login)
+
+    def after_login(self):
+        self.attempts += 1
+        if not self.controller.needs_login():
+            self.begin("install")
+            return False
+        if self.attempts < 90:
+            return True
+        self.row.set_sensitive(True)
+        self.body.set_text(label(
+            "Fcitx5 has not started. Check Input Method in System Settings and retry.",
+            "Fcitx5 未启动，请检查系统设置中的输入法并重试。"))
+        return False
 
     def actions(self):
         state = self.paths.info()
@@ -137,7 +153,7 @@ class Window(Gtk.Window):
             if not text:
                 if not self.controller.login:
                     GLib.idle_add(self.focus_preview)
-                text = READY + "\n" + (SIGN_IN if self.controller.login else FIRST)
+                text = SIGN_IN if self.controller.login else READY + "\n" + FIRST
                 if result not in ("ready", "off"):
                     text += "\n\n" + PAUSED + " (" + result + ")"
             elif self.controller.login_reverted:

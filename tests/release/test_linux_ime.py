@@ -1,5 +1,6 @@
 """Test lossless Rime migrations, ownership and interrupted user transactions."""
 
+import importlib.util
 import io
 import sys
 import tarfile
@@ -203,6 +204,109 @@ class Transaction(unittest.TestCase):
             undo = self.paths.inverse(tx)
             self.assertEqual(undo[name], b"patch:\n  menu/page_size: 8\n")
 
+    def test_login_resumes_exact_files_and_rolls_back_both_steps(self):
+        inventory = {install.SCHEMA: journal.digest(b"after")}
+        compiled = "build/xhup_flow.schema.yaml"
+        files = {
+            install.SCHEMA: b"after",
+            compiled: b"deployed",
+            install.BUILD_DEFAULT: b"menu",
+            journal.DEFAULT: b"patch: {}",
+            journal.IM: b"run_im fcitx5",
+            journal.RESUME: install.AFTER_LOGIN,
+        }
+        verified = {
+            k: journal.digest(files.get(k))
+            for k in (
+                *inventory,
+                compiled,
+                install.BUILD_DEFAULT,
+                *install.MENU_SOURCES,
+                journal.DEFAULT,
+                journal.CUSTOM,
+            )
+        }
+        meta = dict(
+            self.metadata,
+            owned=inventory,
+            compiled=[compiled],
+            revision="new",
+            resume=True,
+            verified_files=verified,
+        )
+        with self.paths.lock():
+            tx = self.paths.begin(files, meta)
+            self.paths.apply(tx, files)
+            self.paths.finish(tx)
+            self.paths.path(journal.USER).write_text("var: {last_build_time: 42}")
+            root = self.paths.home / "staged"
+            with (
+                patch.object(install, "check_engine") as check,
+                patch.object(install, "probe", return_value="ready"),
+            ):
+                resume = install.resume_install(
+                    self.paths, tx, {"revision": "new"}, inventory, root
+                )
+                self.assertEqual(resume.metadata["resume_of"], tx["id"])
+                self.assertEqual(resume.learning, "ready")
+                self.assertEqual((root / compiled).read_bytes(), files[compiled])
+                self.assertFalse((root / journal.USER).exists())
+                check.assert_called_once_with(root)
+                self.paths.path(compiled).write_bytes(b"changed")
+                self.assertIsNone(
+                    install.resume_install(
+                        self.paths, tx, {"revision": "new"}, inventory, root
+                    )
+                )
+                self.paths.path(compiled).write_bytes(files[compiled])
+            resume.files[journal.RESUME] = None
+            step = self.paths.begin(resume.files, resume.metadata)
+            self.paths.apply(step, resume.files)
+            self.paths.finish(step)
+            undo = install.stage_rollback(self.paths, self.paths.info())
+            self.assertEqual(undo.files[install.SCHEMA], b"before")
+            self.assertIsNone(undo.files[journal.IM])
+            self.assertNotIn(journal.RESUME, undo.files)
+            self.assertNotIn(journal.USER, undo.files)
+
+    def test_login_probe_only_copies_the_measured_bytes(self):
+        compiled = "build/xhup_flow.schema.yaml"
+        verified = {
+            name: None
+            for name in (
+                install.BUILD_DEFAULT,
+                journal.DEFAULT,
+                journal.CUSTOM,
+                *install.MENU_SOURCES,
+            )
+        }
+        verified[compiled] = journal.digest(b"measured")
+        meta = dict(
+            self.metadata,
+            id="prior",
+            owned={},
+            compiled=[compiled],
+            revision="new",
+            resume=True,
+            verified_files=verified,
+        )
+        paths = Mock()
+        measured = iter((b"measured", b"modified"))
+        paths.contents.side_effect = lambda name: (
+            next(measured)
+            if name == compiled
+            else install.AFTER_LOGIN
+            if name == journal.RESUME
+            else None
+        )
+        root = self.paths.home / "staged"
+        with (
+            patch.object(install, "check_engine"),
+            patch.object(install, "probe", return_value="ready"),
+        ):
+            install.resume_install(paths, meta, {"revision": "new"}, {}, root)
+        self.assertEqual((root / compiled).read_bytes(), b"measured")
+
     def test_only_recognized_files_are_managed(self):
         database = self.paths.data / "xhup_flow_user.userdb/never-read"
         database.parent.mkdir()
@@ -221,6 +325,53 @@ class Transaction(unittest.TestCase):
                 {"xhup_flow.schema.yaml": None},
             )
             self.assertEqual(database.read_bytes(), b"local only")
+
+
+class Frontend(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("frontend", SETUP / "frontend.py")
+        self.frontend = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"gi.repository": Mock()}):
+            spec.loader.exec_module(self.frontend)
+        self.controller = Mock()
+        self.controller.bus.call_sync.return_value.unpack.return_value = ("/context",)
+        self.check = self.frontend.LiveCheck(self.controller)
+        self.check.loop.pending.return_value = False
+        self.check.call = Mock(return_value=(True,))
+
+    def test_needs_live_menu_and_cancels_probes(self):
+        # An idle controller or a previously displayed panel is insufficient.
+        self.check.first = "去"
+        with patch.object(self.frontend.time, "monotonic", side_effect=[0, 1]):
+            self.assertFalse(self.check.accepts("q", "去"))
+        self.assertEqual(
+            [c.args[2] for c in self.check.call.call_args_list],
+            [ord("q"), ord("q"), 0xFF1B, 0xFF1B],
+        )
+        signal = Mock()
+        signal.unpack.return_value = [None] * 4 + [[("1", "去 text")]]
+        self.check.receive(None, None, None, None, "UpdateClientSideUI", signal)
+        self.assertEqual(self.check.first, "去")
+        self.check.receive(None, None, None, None, "CommitString", signal)
+        with self.assertRaises(config.Conflict):
+            self.check.key(ord("q"))
+
+    def test_mixed_code_is_required_even_after_warmup(self):
+        for mixed in (False, True):
+            with self.subTest(mixed=mixed):
+                self.check.accepts = Mock(side_effect=(False, True, mixed))
+                with patch.object(self.frontend.time, "sleep"):
+                    if mixed:
+                        self.check.run()
+                    else:
+                        with self.assertRaises(config.Conflict):
+                            self.check.run()
+                self.assertEqual(
+                    [c.args[0] for c in self.check.accepts.call_args_list],
+                    ["q", "q", "dnirx"],
+                )
+                self.assertEqual(self.check.call.call_args.args[0], "DestroyIC")
+                self.check.loop.pop_thread_default.assert_called()
 
 
 class Package(unittest.TestCase):

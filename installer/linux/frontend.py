@@ -1,6 +1,7 @@
 """Fcitx5 integration via the current login's controller, never a system service."""
 
 import os
+import select
 import subprocess
 import time
 
@@ -13,6 +14,124 @@ NAME = "org.fcitx.Fcitx5"
 CONTROLLER = "org.fcitx.Fcitx.Controller1"
 
 
+class LiveCheck:
+    """A private Fcitx5 client with its own input panel and no text widget."""
+
+    INTERFACE = "org.fcitx.Fcitx.InputContext1"
+    # Fcitx5 CapabilityFlag values from fcitx-utils/capabilityflags.h.
+    FLAGS = (
+        (1 << 1) | (1 << 4) | (1 << 39)
+    )  # Preedit, FormattedPreedit, ClientSideInputPanel
+
+    def __init__(self, controller):
+        self.controller = controller
+        self.loop = GLib.MainContext.new()
+        self.owner = controller.connection("GetNameOwner")
+        self.path = None
+        self.first = ""
+        self.committed = False
+
+    def call(self, method, signature=None, *args):
+        return self.controller.bus.call_sync(
+            self.owner,
+            self.path,
+            self.INTERFACE,
+            method,
+            GLib.Variant(signature, args) if signature else None,
+            None,
+            Gio.DBusCallFlags.NO_AUTO_START,
+            10000,
+            None,
+        ).unpack()
+
+    def receive(self, _bus, _sender, _path, _interface, member, args):
+        if member == "UpdateClientSideUI":
+            rows = args.unpack()[4]
+            self.first = rows[0][1].split(" ", 1)[0] if rows else ""
+        elif member in ("CommitString", "CommitStringWithCursor"):
+            self.committed = True
+
+    def key(self, symbol):
+        handled = self.call("ProcessKeyEvent", "(uuubu)", symbol, 0, 0, False, 0)[0]
+        self.call("ProcessKeyEvent", "(uuubu)", symbol, 0, 0, True, 0)
+        while self.loop.pending():
+            self.loop.iteration(False)
+        if self.committed:
+            raise Conflict(
+                "Unexpected commit during setup. Check the Rime configuration."
+            )
+        return handled
+
+    def accepts(self, keys, expected):
+        self.first = ""
+        for char in keys:
+            if not self.key(ord(char)):
+                self.key(0xFF1B)
+                return False
+        end = time.monotonic() + 0.4
+        while self.first != expected and time.monotonic() < end:
+            self.loop.iteration(False)
+            time.sleep(0.01)
+        match = self.first == expected
+        # Never press Space, select a candidate or train a test choice.
+        return self.key(0xFF1B) and match
+
+    def run(self):
+        bus = self.controller.bus
+        self.loop.push_thread_default()
+        subscription = None
+        try:
+            # A distinct headless focus group keeps keys and panel updates
+            # entirely inside this client. Do not observe desktop key events.
+            attributes = [("program", "xhup-flow-setup"), ("display", "xhup-setup:")]
+            self.path = bus.call_sync(
+                self.owner,
+                "/org/freedesktop/portal/inputmethod",
+                "org.fcitx.Fcitx.InputMethod1",
+                "CreateInputContext",
+                GLib.Variant("(a(ss))", (attributes,)),
+                None,
+                Gio.DBusCallFlags.NO_AUTO_START,
+                10000,
+                None,
+            ).unpack()[0]
+            subscription = bus.signal_subscribe(
+                self.owner,
+                self.INTERFACE,
+                None,
+                self.path,
+                None,
+                Gio.DBusSignalFlags.NONE,
+                self.receive,
+            )
+            self.call("SetCapability", "(t)", self.FLAGS)
+            self.call("FocusIn")
+            self.controller.call("SetCurrentIM", "(s)", "rime")
+            self.controller.call("Activate")
+            # The first activation can start Rime maintenance after the
+            # controller has already reported rime as its current method.
+            deadline = time.monotonic() + 180
+            while time.monotonic() < deadline:
+                if self.accepts("q", "去"):
+                    if self.accepts("dnirx", "的你"):
+                        return
+                    break
+                time.sleep(0.35)
+            raise Conflict(
+                "Rime did not return the XHUP Flow menu. Select XHUP Flow in Rime, "
+                "check the Lua plugin and retry Setup."
+            )
+        finally:
+            if subscription is not None:
+                bus.signal_unsubscribe(subscription)
+            try:
+                if self.path:
+                    self.call("FocusOut")
+                    self.call("DestroyIC")
+            finally:
+                self.loop.pop_thread_default()
+
+
 class Controller:
     def __init__(self, focus=None):
         self.focus = focus
@@ -21,23 +140,26 @@ class Controller:
         self.login = False
         self.login_reverted = False
 
-    def running(self):
+    def connection(self, method, name=NAME):
         return self.bus.call_sync(
             "org.freedesktop.DBus",
             "/org/freedesktop/DBus",
             "org.freedesktop.DBus",
-            "NameHasOwner",
-            GLib.Variant("(s)", (NAME,)),
+            method,
+            GLib.Variant("(s)", (name,)),
             None,
             Gio.DBusCallFlags.NONE,
             5000,
             None,
         ).unpack()[0]
 
-    def call(self, method, signature=None, *values):
+    def running(self):
+        return self.connection("NameHasOwner")
+
+    def call(self, method, signature=None, *values, destination=NAME):
         params = GLib.Variant(signature, values) if signature else None
         return self.bus.call_sync(
-            NAME,
+            destination,
             "/controller",
             CONTROLLER,
             method,
@@ -140,10 +262,34 @@ class Controller:
         }
 
     def stop(self):
-        if self.running():
+        if not self.running():
+            return
+        owner = self.connection("GetNameOwner")
+        if self.connection("GetConnectionUnixUser", owner) != os.getuid():
+            raise Conflict("Start Setup in your own Fcitx5 desktop session.")
+        pid = self.connection("GetConnectionUnixProcessID", owner)
+        # The D-Bus name can vanish before Rime has finished writing its
+        # backups. Pin this exact process and wait before touching any files.
+        handle = os.pidfd_open(pid)
+        try:
+            watcher = select.poll()
+            watcher.register(handle, select.POLLIN)
             self.restart = True
-            self.call("Exit")
-            self.wait(lambda: not self.running())
+            try:
+                self.call("Exit", destination=owner)
+            except GLib.Error:
+                if self.connection("NameHasOwner", owner):
+                    raise
+            if not watcher.poll(90000):
+                raise Conflict(
+                    "Fcitx5 is still closing. Sign in again before retrying Setup."
+                )
+            if self.running():
+                raise Conflict(
+                    "Another Fcitx5 session started. Finish typing and reopen Setup."
+                )
+        finally:
+            os.close(handle)
 
     def start(self):
         if self.restart and not self.running():
@@ -190,8 +336,12 @@ class Controller:
 
     def apply(self, meta):
         self.update(meta.get("group"), False)
-        if not meta.get("installed") or self.login or not self.running():
+        if not meta.get("installed") or self.login:
             return
+        if not self.running():
+            raise Conflict("Fcitx5 stopped. Sign in again and retry Setup.")
+        if meta.get("action") == "install":
+            LiveCheck(self).run()
         if self.focus:
             GLib.idle_add(self.focus)
         group = self.call("CurrentInputMethodGroup")[0]
