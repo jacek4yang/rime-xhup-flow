@@ -8,7 +8,7 @@ import zipfile
 from check_generated_runtime_sources import compile_reference, verify as verify_runtime
 
 
-def require_joint(contents, *, learning=False):
+def require_joint(contents, *, profile="portable"):
     """Guard even a perfectly reproducible build of the wrong engine."""
     import yaml
     schema = yaml.safe_load(contents["xhup_flow.schema.yaml"])
@@ -29,9 +29,10 @@ def require_joint(contents, *, learning=False):
             or any("initial_quality" in value for value in schema.values() if isinstance(value, dict))
             or {"ranking_policy", "enable_mixed_words", "mixed_search", "joint_decoder"} & schema["flow"].keys()):
         raise ValueError("Independent translator, filter or alternate ranking policy")
+    learning, session = {"installer": (True, 0), "portable": (False, 1), "off": (False, 0)}[profile]
     if (schema["flow"]["user_dict"] != "xhup_flow_user"
             or schema["flow"]["enable_user_dict"] is not learning
-            or any(item.get("reset") != 0 for item in schema["switches"]
+            or any(item.get("reset") != session for item in schema["switches"]
                    if item["name"] in ("context_ranker", "user_memory"))
             or any(schema[key]["enable_user_dict"] is not False
                    for key in ("translator", "flow_aliases", "flow_readonly", "flow_lookup"))):
@@ -47,15 +48,15 @@ def require_joint(contents, *, learning=False):
             raise ValueError("Retired decoder path in " + name)
 
 
-def payloads(package, root, reference=None, *, learning=False):
+def payloads(package, root, reference=None, *, profile="portable"):
     if reference is None:
-        with compile_reference(root, learning=learning) as compiled:
-            return payloads(package, root, compiled, learning=learning)
+        with compile_reference(root, profile=profile) as compiled:
+            return payloads(package, root, compiled, profile=profile)
     verify_runtime(package, root, reference)
     # Never reopen caller-controlled files after verification. The private
     # compiler output supplies the immutable snapshot, including notices.
     contents = {name: (reference.directory / name).read_bytes() for name in reference.artifacts}
-    require_joint(contents, learning=learning)
+    require_joint(contents, profile=profile)
     return contents
 
 
@@ -94,13 +95,16 @@ def main():
     parser.add_argument("mode", choices=("verify", "create", "check"))
     parser.add_argument("package", type=Path)
     parser.add_argument("archive", type=Path, nargs="?")
-    parser.add_argument("--no-learning", action="store_true",
-                        help="Verify a no-learning package (always required for ZIP create/check)")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--session-only", dest="profile", action="store_const", const="portable")
+    profiles.add_argument("--no-learning", dest="profile", action="store_const", const="off")
     args = parser.parse_args()
     if args.mode != "verify" and args.archive is None:
         parser.error("create/check require an archive path")
-    contents = payloads(args.package, Path(__file__).resolve().parents[2],
-                        learning=args.mode == "verify" and not args.no_learning)
+    if args.mode != "verify" and args.profile == "off":
+        parser.error("ZIP create/check require a --session-only build")
+    profile = args.profile or ("installer" if args.mode == "verify" else "portable")
+    contents = payloads(args.package, Path(__file__).resolve().parents[2], profile=profile)
     if args.mode == "verify":
         print(f"PASS Rime package: {len(contents)} exact compiled/generated file identities")
         return

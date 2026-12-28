@@ -6,7 +6,7 @@
 
 ## Linux Mint 22.3 x86_64 快速安装
 
-1. 下载 [XHUP Flow 3.0.1 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-input-method-v3.0.1-linux-mint-22.3-amd64.deb)。
+1. 下载 [XHUP Flow 3.0.2 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/xhup-flow-input-method-v3.0.2-linux-mint-22.3-amd64.deb)。
    核对 `SHA256SUMS.txt` 后双击，用系统软件包安装器确认依赖并授权。
 2. 从应用菜单打开 **XHUP Flow 输入法**。完成当前输入，再选择安装。
    仅首次切换到 Fcitx5 时，按向导提示注销后重新登录，等待向导自动完成验证。
@@ -19,29 +19,32 @@
 
 ## 通用 Rime ZIP
 
-下载 [3.0.1 通用 Rime ZIP（默认关闭学习）](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-rime-v3.0.1-no-learning.zip)，
-核对 [SHA-256](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/SHA256SUMS-no-learning.txt)，
-按包内 `INSTALL.md` 合并方案并重新部署。保留简码、词表与连续组句，
+下载 [3.0.2 通用 Rime ZIP（仅会话调序）](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/xhup-flow-rime-v3.0.2.zip)，
+核对 [SHA-256](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/SHA256SUMS.txt)，
+按包内 `INSTALL.md` 合并方案并重新部署。默认开启会话记忆和上下文调序，
+关闭个人词库学习。保留简码、词表与连续组句，
 仍需兼容的 `librime-lua`。已有的自定义开关优先于包内默认值。
 
 早期发布的经典方案「小鹤音形·全码优先」(`xhup_fullcode`,冻结维护)已随
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 [docs/legacy-fullcode-scheme.md](docs/legacy-fullcode-scheme.md)。
 
-## 3.0.1 输入法更新
+## 3.0.2 输入法更新
 
-独立输入 `lcui`，默认前三项为“老师、老是、老实”。`lcu` 仍可直接打出“老是”。
-输入 `talcuiiidc` 时首选“他老是迟到”，继续输入 `kutz` 后变为“他老是吃到苦头”。
-本次增加 18,060 个三四字词和 11 个日常短语，输入时无需网络或大模型。
-主动开启学习或上下文调序后，候选顺序可能改变。
+通用 ZIP 在新会话里输入 `lcui`，前三项为“老师、老是、老实”。按 2 选“老是”，
+再输入 `uij` 加空格提交“时间”，此时输入 `lcui` 会优先显示“老是”。
+重启输入法后，默认首选恢复为“老师”。想直接打出“老是”也可以用 `lcu`。
+
+沿用 3.0.1 词表和连续组句。输入 `talcuiiidc` 时首选“他老是迟到”，
+继续输入 `kutz` 后变为“他老是吃到苦头”。输入时无需网络或大模型。
 
 本次仅发布输入法 DEB 与通用 ZIP。练习应用请使用
 [3.0.0 Trainer](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
 
 ## 发布验收范围
 
-当前源码版本为 **3.0.1**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
-中实际发布的附件才是可下载构建。3.0.1 为单独的输入法更新，验证范围见该版本的发布说明。
+当前源码版本为 **3.0.2**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+中实际发布的附件才是可下载构建。3.0.2 为单独的输入法更新，验证范围见该版本的发布说明。
 
 包含 Trainer 的整套产品正式发布须在至少一个平台用当前版本的准确安装包通过全部十五项验收；
 整套产品的 `ACCEPTANCE.json` 明示实际状态，`UNVERIFIED` 始终表示尚未验证。
@@ -152,16 +155,18 @@ Mint 安装器按项合并 `default.custom.yaml`。手工安装便携包时先�
 
 ## 学习与可选会话调序
 
-推荐的通用 ZIP 默认关闭个人词库学习。Mint DEB 和最初发布的 3.0.1 ZIP
-默认尝试学习。若需更改，请将 `flow/enable_user_dict: true`（开启）或
+通用 ZIP 默认关闭个人词库学习。Mint DEB 默认尝试学习。
+若需更改，请将 `flow/enable_user_dict: true`（开启）或
 `flow/enable_user_dict: false`（关闭）合并到 `xhup_flow.custom.yaml`
 的 `patch` 下，再重新部署。切换开关无需删除已有词库。
 
 开启后，原生 `xhup_flow_user` 是唯一持久学习存储。插件缺少所需接口、
 更新配额用尽或存储不可用时，候选提示“学习暂停”，仍可继续输入。
 
-`context_ranker` 和 `user_memory` 均默认关闭；后者现为**会话记忆**，
-最多保留 512 项、每项 256 字节，关闭即清除，重启不保留。
+通用 ZIP 默认开启 `context_ranker` 和 `user_memory`，Mint DEB 默认关闭这两项。
+会话记忆最多在内存中保留 512 项上屏文本，每项最多 256 字节。关闭会话记忆
+会清空计数，若上下文调序仍开启，最近一次上屏仍可参与调序。
+需要固定顺序时请在方案选项中关闭这两个开关。
 它们不控制原生学习。旧 `xhup_flow_user_model.tsv` 不读取、不改写，
 需要保留时请自行备份。旧版 `joint_decoder` 选项已退役。
 详见 [Lua 支持范围](docs/lua-runtime.md)。

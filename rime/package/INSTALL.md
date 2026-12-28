@@ -15,24 +15,32 @@ Trainer is an optional practice app. All Chinese input uses joint decoding.
 
 ## 学习设置 / Learning
 
-通用 ZIP 默认关闭个人词库学习、上下文调序和会话记忆。简码、词表、
-连续组句仍可用。中文候选需要兼容的 `librime-lua` 和配套词典索引。
-DEB 保持默认尝试学习，仅在插件支持安全写入时保存选择。
+通用 ZIP 默认开启**会话记忆**和**上下文调序**，关闭个人词库学习。
+例如输入 `lcui` 选“老是”，再输入 `uij` 提交“时间”，回到 `lcui`
+时“老是”会提前。最多在内存中保留 512 条不同的上屏文本，每条最多
+256 字节。会话结束或重启输入法后清空，不写入个人词库。
+中文候选仍需要兼容的 `librime-lua` 和配套词典索引。
+Mint DEB 默认关闭两个会话开关，在插件支持安全写入时尝试个人词库学习。
 
-已有的 `xhup_flow.custom.yaml` 会覆盖方案默认值。要启用个人词库学习，
-将以下设置合并到现有的 `patch` 下，重新部署。改为 `false` 可关闭学习，
-无需删除原有用户词库。请勿重复创建 `patch` 节点。
+可从方案选项临时关闭「上下文调序」和「会话记忆」。如希望每次启动都关闭
+这两项和个人词库学习，将下列设置合并到 `xhup_flow.custom.yaml` 并重新部署。
+开关下标适用于本包的原始顺序，自行调整过顺序时请按名称核对。
+已有自定义设置优先，请勿重复创建 `patch` 节点。无需删除原有用户词库。
 
 ```yaml
 patch:
-  flow/enable_user_dict: true
+  switches/@5/reset: 0  # context_ranker
+  switches/@6/reset: 0  # user_memory
+  flow/enable_user_dict: false
 ```
 
-The portable ZIP defaults to no persistent learning, context ranking or
-session memory. Joint decoding still requires compatible librime-lua.
-The DEB tries to enable bounded learning. To override either default,
-merge the setting above into `xhup_flow.custom.yaml` and redeploy.
-Use `false` to disable learning. Keep your existing user dictionary.
+The portable ZIP enables context ranking and session memory by default.
+Selected text stays in memory for the current session only. Persistent
+learning is off. The Mint DEB defaults to bounded native learning with
+both session switches off. Joint decoding requires compatible librime-lua.
+To disable all three, merge the settings above into `xhup_flow.custom.yaml`
+and redeploy. Check switch positions if you reordered them. To opt into
+persistent learning, set `flow/enable_user_dict` to `true`.
 
 ## 包内容 / Contents
 

@@ -15,3 +15,10 @@ cc -std=c11 -O2 -Wall -Wextra -Werror "$here/runtime_default.c" "${flags[@]}" -o
 run=(env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$out/home" TMPDIR="$out/home")
 "${run[@]}" rime_deployer --build "$out/profile" "$shared" "$out/profile/build" >"$out/deploy.log" 2>&1
 "${run[@]}" "$out/probe" "$out/profile" "$shared" "$here/shape-boundary-space.tsv" 2>&1 | tee "$out/probe.log"
+if [[ ${3:-} == --session-only ]]; then
+  cc -std=c11 -O2 -Wall -Wextra -Werror "$here/runtime_context_ranker_audit.c" "${flags[@]}" -ldl -o "$out/session"
+  for phase in first restart; do
+    "${run[@]}" "$out/session" "$shared" "$out/profile" --session-only 2>&1 | tee "$out/session-$phase.log"
+    test -z "$(find "$out/profile" -name 'xhup_flow_user.userdb*' -print -quit)"
+  done
+fi

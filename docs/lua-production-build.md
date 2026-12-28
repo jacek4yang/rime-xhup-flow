@@ -58,7 +58,7 @@ manifest 记录构建策略、解析器提交、Lua 语法目标、版本、Carg
 
 `rime/package/notices.json` 是安装说明、归属声明和许可证的规范登记表。生成器原样嵌入对应文本，拒绝空文件、符号链接及重复输出。这些文件与 Lua、YAML、词典一起纳入产物身份清单。manifest 自身由外部回执绑定。
 
-安装器和学习回归使用常规生成命令。通用 ZIP 使用 `--no-learning`，生成器在计算清单哈希前把 `flow/enable_user_dict` 设为 `false`。发布时分别重建和验证两份包，仅允许这一项配置及其清单有差异。ZIP 不含用户自定义补丁。
+安装器和学习回归使用常规生成命令。通用 ZIP 使用 `--session-only`，生成器在计算清单哈希前关掉个人词库学习，打开会话记忆和上下文调序。发布时分别重建和验证两份包，仅允许这三项配置及其清单有差异。ZIP 不含用户自定义补丁。`--no-learning` 仍可生成三项均关闭的方案。
 
 ZIP 清单来自独立参考编译器，而不是第二份手工文件列表。校验待验目录后，归档器仅使用私有参考目录取得的不可变字节快照，不再重读外部目录。实际 CLI 冒烟在校验后替换 `native_tail.lua`，最终 ZIP 仍保留可信编译字节；旧实现的同场景回归先失败，修复后通过。
 
@@ -71,7 +71,7 @@ cargo run --locked -p xhup-cli -- generate rime --output /tmp/xhup-rime
 python3 tests/release/check_generated_runtime_sources.py /tmp/xhup-rime \
   --target-dir /tmp/xhup-independent-target --evidence /tmp/compiler-evidence.json --require-clean
 python3 tests/lua/run_runtime_suite.py /tmp/xhup-rime
-cargo run --locked -p xhup-cli -- generate rime --no-learning --output /tmp/xhup-portable
+cargo run --locked -p xhup-cli -- generate rime --session-only --output /tmp/xhup-portable
 python3 tests/release/rime_archive.py create /tmp/xhup-portable /tmp/xhup-rime.zip
 python3 tests/security/check_rust_maintenance.py
 cargo audit --deny warnings
