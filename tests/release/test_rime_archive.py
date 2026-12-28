@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class RimeArchive(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.reference = cls.enterClassContext(compile_reference(ROOT))
+        cls.reference = cls.enterClassContext(compile_reference(ROOT, learning=False))
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -35,7 +35,8 @@ class RimeArchive(unittest.TestCase):
         for before, after in (
                 (b"switches:", b"switches:\n  - name: joint_decoder\n    reset: 1"),
                 (b"    - punct_translator", b"    - punct_translator\n    - table_translator"),
-                (b"  enable_user_dict: true", b"  enable_user_dict: false"),
+                (b"  - name: user_memory\n    reset: 0", b"  - name: user_memory\n    reset: 1"),
+                (b"  - name: context_ranker\n    reset: 0", b"  - name: context_ranker\n    reset: 1"),
                 (b"flow:\n", b"flow:\n  ranking_policy: native-prefix-v1\n")):
             with self.subTest(after=after), self.assertRaises(ValueError):
                 archive.require_joint({**self.paths, schema: self.paths[schema].replace(before, after)})
@@ -45,8 +46,22 @@ class RimeArchive(unittest.TestCase):
             with self.assertRaises(ValueError):
                 archive.require_joint(broken)
 
+    def test_installer_writer_must_not_ship_in_zip(self):
+        name = "xhup_flow.schema.yaml"
+        schema = self.paths[name].replace(b"  enable_user_dict: false\n  enable_encoder: true",
+                                          b"  enable_user_dict: true\n  enable_encoder: true")
+        installer = {**self.paths, name: schema}
+        archive.require_joint(installer, learning=True)
+        with self.assertRaises(ValueError):
+            archive.require_joint(self.paths, learning=True)
+        with self.assertRaises(ValueError):
+            archive.create(self.work / "wrong.zip", installer)
+        with self.assertRaises(ValueError):
+            archive.check(self.zip, installer)
+
     def test_pre_archive_cli_uses_exact_inventory(self):
-        command = [sys.executable, str(ROOT / "tests/release/rime_archive.py"), "verify", str(self.package)]
+        command = [sys.executable, str(ROOT / "tests/release/rime_archive.py"),
+                   "verify", "--no-learning", str(self.package)]
         result = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         (self.package / "default.custom.yaml").unlink()

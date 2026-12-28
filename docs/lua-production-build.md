@@ -9,7 +9,7 @@
 - `rime/lua/` 是源码，不是安装目录。CLI 拒绝向源码树及其子目录生成，包括符号链接、尚不存在的输出目录和其他 checkout 的源码树。
 - `rime/templates/` 保留便携 YAML 模板。占位符缺失、重复、未知或未闭合直接失败；用户安装后仍由 Rime 完成环境相关的部署和词典编译。
 - `rime/lua/modules.json` 登记生产模块和明确排除的研究模块。未登记、缺失、重名、越界路径和符号链接失败；不以旧产物兜底。
-- `native_lookup.lua` 和旧研究解码器不进入生产包。`joint_decoder.lua` 现在提供有界词边/文本搜索，由 `native_tail` 在显式开启时调用；默认仍关闭，不是旧研究实现或第二个学习写入器。
+- `native_lookup.lua` 和旧研究解码器不进入生产包。`native_tail` 调用 `joint_decoder.lua` 搜索中文候选，关闭学习后仍保留联合解码。
 - Trainer 数据仍由同一 Rust 规范数据生成；本次没有把 Rime 安装管理放入 Trainer，也没有更改用户词典 syllable-id。
 
 ## 编译形式
@@ -56,7 +56,9 @@ manifest 记录构建策略、解析器提交、Lua 语法目标、版本、Carg
 当前依赖取证运行在 POSIX 构建主机；生成的 Lua/YAML 不含主机路径，也没有平台专用字节码。Windows 的输入文本通过 `.gitattributes` 保持确定的原始字节。
 编译器的只读输入明确包含实际嵌入的 KDConv 数据和许可，不扫描整个语料目录；完整官方码表及 Sogou 受限载荷不进入正常编译依赖或生产身份清单。
 
-`rime/package/notices.json` 是安装说明、归属声明和许可证的规范登记表；生成器原样嵌入对应文本，拒绝空文件、符号链接及重复输出。这些文件与 Lua、YAML、词典一起纳入产物身份清单，不再由归档器追加。当前生成目录和 ZIP 都包含 35 个文件，其中 34 项由 manifest 记录，manifest 自身由外部回执绑定。
+`rime/package/notices.json` 是安装说明、归属声明和许可证的规范登记表。生成器原样嵌入对应文本，拒绝空文件、符号链接及重复输出。这些文件与 Lua、YAML、词典一起纳入产物身份清单。manifest 自身由外部回执绑定。
+
+安装器和学习回归使用常规生成命令。通用 ZIP 使用 `--no-learning`，生成器在计算清单哈希前把 `flow/enable_user_dict` 设为 `false`。发布时分别重建和验证两份包，仅允许这一项配置及其清单有差异。ZIP 不含用户自定义补丁。
 
 ZIP 清单来自独立参考编译器，而不是第二份手工文件列表。校验待验目录后，归档器仅使用私有参考目录取得的不可变字节快照，不再重读外部目录。实际 CLI 冒烟在校验后替换 `native_tail.lua`，最终 ZIP 仍保留可信编译字节；旧实现的同场景回归先失败，修复后通过。
 
@@ -69,7 +71,8 @@ cargo run --locked -p xhup-cli -- generate rime --output /tmp/xhup-rime
 python3 tests/release/check_generated_runtime_sources.py /tmp/xhup-rime \
   --target-dir /tmp/xhup-independent-target --evidence /tmp/compiler-evidence.json --require-clean
 python3 tests/lua/run_runtime_suite.py /tmp/xhup-rime
-python3 tests/release/rime_archive.py create /tmp/xhup-rime /tmp/xhup-rime.zip
+cargo run --locked -p xhup-cli -- generate rime --no-learning --output /tmp/xhup-portable
+python3 tests/release/rime_archive.py create /tmp/xhup-portable /tmp/xhup-rime.zip
 python3 tests/security/check_rust_maintenance.py
 cargo audit --deny warnings
 ```

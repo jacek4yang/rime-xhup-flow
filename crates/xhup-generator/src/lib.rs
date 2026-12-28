@@ -88,7 +88,7 @@ pub use lua_hints::{
     LUA_QUICK_HINT_DATA_FILENAME, generate_lua_quick_hints_data, lua_hints_view,
     lua_hints_view_with_full_lens,
 };
-pub use package::{RimeArtifact, generate_rime_artifacts};
+pub use package::{RimeArtifact, generate_rime_artifacts, generate_rime_artifacts_with_learning};
 pub use primary_shortcuts::{CanonicalPrimaryShortcutEntry, canonical_primary_shortcut_entries};
 pub use reachability::{Reachability, classify_reachability, preferred_open_composition_code};
 pub use rime::{

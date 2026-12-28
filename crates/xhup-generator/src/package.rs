@@ -217,6 +217,22 @@ struct RuntimeManifest {
 /// The manifest lists direct recipes and registered repository input identities;
 /// it does not hash itself. Release provenance binds the manifest's final bytes.
 pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
+    generate_rime_artifacts_with_learning(true)
+}
+
+/// Choose the native learning default before hashing the generated schema.
+/// The portable ZIP opts out. The installer keeps the bounded writer enabled.
+pub fn generate_rime_artifacts_with_learning(
+    learning: bool,
+) -> Result<Vec<RimeArtifact>, LuaBuildError> {
+    let placeholder = "{{ENABLE_USER_DICT}}";
+    if SCHEMA_TEMPLATE.matches(placeholder).count() != 1 {
+        return Err(LuaBuildError::new(
+            RIME_SCHEMA_FILENAME,
+            "expected exactly one native learning default",
+        ));
+    }
+    let schema_template = SCHEMA_TEMPLATE.replace(placeholder, &learning.to_string());
     let flow_dictionary = generate_rime_flow_dictionary();
     let learn_dictionary = generate_rime_learn_dictionary();
     let (native_edges, index_id) =
@@ -239,7 +255,7 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
         ],
     )?;
     let schema = render_template(
-        SCHEMA_TEMPLATE,
+        &schema_template,
         RIME_SCHEMA_FILENAME,
         None,
         Some(&index_id),

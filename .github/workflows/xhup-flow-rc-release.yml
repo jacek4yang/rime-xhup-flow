@@ -347,7 +347,8 @@ jobs:
           若系统 Lua 插件不支持安全写入，学习会暂停，联合解码可继续使用。
 
           **已有 Rime 的高级用户及其他平台** 请下载 [通用方案 ZIP](https://github.com/$GITHUB_REPOSITORY/releases/download/xhup-flow-v$VERSION/xhup-flow-rime-v$RIME_VERSION.zip)，
-          按包内 INSTALL.md 检查 Lua 支持、备份并部署。Trainer 仅用于练习。
+          按包内 INSTALL.md 备份并部署。ZIP 默认关闭个人词库学习，联合组句仍需兼容的 librime-lua。
+          Trainer 仅用于练习。
 
           ## 当前构建
 

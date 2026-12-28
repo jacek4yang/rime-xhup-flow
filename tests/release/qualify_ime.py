@@ -33,21 +33,30 @@ def qualify(directory, revision, evidence, package=None):
     archive = directory / f"xhup-flow-rime-v{version}.zip"
     deb = directory / linux_ime.filename(version)
     with compile_reference(ROOT) as reference:
-        contents = rime_archive.payloads(
-            package or reference.directory, ROOT, reference
+        installer = rime_archive.payloads(
+            package or reference.directory, ROOT, reference, learning=True
         )
-        data, control = linux_ime.expected(contents)
+        data, control = linux_ime.expected(installer)
+    with compile_reference(ROOT, learning=False) as reference:
+        portable = rime_archive.payloads(reference.directory, ROOT, reference)
+        schema = "xhup_flow.schema.yaml"
+        expected = installer[schema].replace(b"  enable_user_dict: true\n", b"  enable_user_dict: false\n")
+        if portable != {**installer, schema: expected, MANIFEST: portable[MANIFEST]}:
+            raise ValueError("Only the native learning default may differ between ZIP and DEB")
         if package is not None:
             directory.mkdir(exist_ok=True, parents=True)
-            rime_archive.create(archive, contents)
+            rime_archive.create(archive, portable)
             linux_ime.create(deb, data, control)
-        rime_archive.check(archive, contents)
+        rime_archive.check(archive, portable)
         linux_ime.check(deb, data, control)
-        runtime_hash = sha256(contents[MANIFEST]).hexdigest()
+    runtime_hashes = {
+        "portable": sha256(portable[MANIFEST]).hexdigest(),
+        "installer": sha256(installer[MANIFEST]).hexdigest(),
+    }
     report = {
         "version": version,
         "revision": head,
-        "runtime_manifest": runtime_hash,
+        "runtime_manifests": runtime_hashes,
         "sha256": {path.name: file_digest(path) for path in (archive, deb)},
         "checks": {},
     }
@@ -66,7 +75,7 @@ def qualify(directory, revision, evidence, package=None):
             ("portable", base / "portable"),
             ("installer", base / "deb" / linux_ime.IME),
         ):
-            if file_digest(path / MANIFEST) != runtime_hash:
+            if file_digest(path / MANIFEST) != runtime_hashes[name]:
                 raise ValueError("Runtime identity mismatch")
             run = base / f"{name}-default"
             subprocess.run(
@@ -80,6 +89,11 @@ def qualify(directory, revision, evidence, package=None):
             ):
                 raise ValueError("Missing fresh live joint proof")
             report["checks"][name] = sha256(log).hexdigest()
+            if name == "portable" and (
+                b"learning=off" not in log.splitlines()
+                or any((run / "profile").glob("xhup_flow_user.userdb*"))
+            ):
+                raise ValueError("Portable ZIP must run without personal learning by default")
             if name == "installer":
                 # Test the exact probe ELF and fixture installed on the target.
                 home = base / "home"

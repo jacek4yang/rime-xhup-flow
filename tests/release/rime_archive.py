@@ -8,7 +8,7 @@ import zipfile
 from check_generated_runtime_sources import compile_reference, verify as verify_runtime
 
 
-def require_joint(contents):
+def require_joint(contents, *, learning=False):
     """Guard even a perfectly reproducible build of the wrong engine."""
     import yaml
     schema = yaml.safe_load(contents["xhup_flow.schema.yaml"])
@@ -30,10 +30,12 @@ def require_joint(contents):
             or {"ranking_policy", "enable_mixed_words", "mixed_search", "joint_decoder"} & schema["flow"].keys()):
         raise ValueError("Independent translator, filter or alternate ranking policy")
     if (schema["flow"]["user_dict"] != "xhup_flow_user"
-            or schema["flow"]["enable_user_dict"] is not True
+            or schema["flow"]["enable_user_dict"] is not learning
+            or any(item.get("reset") != 0 for item in schema["switches"]
+                   if item["name"] in ("context_ranker", "user_memory"))
             or any(schema[key]["enable_user_dict"] is not False
                    for key in ("translator", "flow_aliases", "flow_readonly", "flow_lookup"))):
-        raise ValueError("Expected one bounded native writer")
+        raise ValueError("Unexpected native learning or session memory default")
     required = {"guard", "joint_policy", "native_tail", "joint_decoder", "mixed_words",
                 "prefix_index", "data/mixed_prefixes", "data/joint_scores", "data/native_edges"}
     required.update(f"data/prefix_{i:02d}" for i in range(48))
@@ -45,19 +47,20 @@ def require_joint(contents):
             raise ValueError("Retired decoder path in " + name)
 
 
-def payloads(package, root, reference=None):
+def payloads(package, root, reference=None, *, learning=False):
     if reference is None:
-        with compile_reference(root) as compiled:
-            return payloads(package, root, compiled)
+        with compile_reference(root, learning=learning) as compiled:
+            return payloads(package, root, compiled, learning=learning)
     verify_runtime(package, root, reference)
     # Never reopen caller-controlled files after verification. The private
     # compiler output supplies the immutable snapshot, including notices.
     contents = {name: (reference.directory / name).read_bytes() for name in reference.artifacts}
-    require_joint(contents)
+    require_joint(contents, learning=learning)
     return contents
 
 
 def check(archive, contents):
+    require_joint(contents)
     with zipfile.ZipFile(archive) as zipped:
         names = zipped.namelist()
         if len(names) != len(set(names)) or set(names) != set(contents):
@@ -74,6 +77,7 @@ def check(archive, contents):
 
 
 def create(archive, contents):
+    require_joint(contents)
     # Exclusive output and fixed metadata: no stale archive update or timestamp drift.
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as zipped:
         for name, data in sorted(contents.items()):
@@ -90,10 +94,13 @@ def main():
     parser.add_argument("mode", choices=("verify", "create", "check"))
     parser.add_argument("package", type=Path)
     parser.add_argument("archive", type=Path, nargs="?")
+    parser.add_argument("--no-learning", action="store_true",
+                        help="Verify a no-learning package (always required for ZIP create/check)")
     args = parser.parse_args()
     if args.mode != "verify" and args.archive is None:
         parser.error("create/check require an archive path")
-    contents = payloads(args.package, Path(__file__).resolve().parents[2])
+    contents = payloads(args.package, Path(__file__).resolve().parents[2],
+                        learning=args.mode == "verify" and not args.no_learning)
     if args.mode == "verify":
         print(f"PASS Rime package: {len(contents)} exact compiled/generated file identities")
         return
