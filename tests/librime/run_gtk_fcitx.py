@@ -62,7 +62,7 @@ Layout=
     # Accept a release package, never an existing installation/user dictionary.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
     from rime_archive import payloads
-    contents = payloads(args.package, args.source_root, learning=not args.no_learning)
+    contents = payloads(args.package, args.source_root, profile=args.profile or "installer")
     destination = home / "data/fcitx5/rime"
     destination.mkdir(parents=True)
     for name, data in contents.items():
@@ -229,7 +229,9 @@ def inside(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
-    parser.add_argument("--no-learning", action="store_true", help="Use the portable ZIP profile")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--session-only", dest="profile", action="store_const", const="portable")
+    profiles.add_argument("--no-learning", dest="profile", action="store_const", const="off")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--prefix", type=Path, default=Path("/usr"))
     parser.add_argument("--source-root", type=Path, default=Path(__file__).resolve().parents[2],

@@ -34,15 +34,18 @@ def qualify(directory, revision, evidence, package=None):
     deb = directory / linux_ime.filename(version)
     with compile_reference(ROOT) as reference:
         installer = rime_archive.payloads(
-            package or reference.directory, ROOT, reference, learning=True
+            package or reference.directory, ROOT, reference, profile="installer"
         )
         data, control = linux_ime.expected(installer)
-    with compile_reference(ROOT, learning=False) as reference:
+    with compile_reference(ROOT, profile="portable") as reference:
         portable = rime_archive.payloads(reference.directory, ROOT, reference)
         schema = "xhup_flow.schema.yaml"
         expected = installer[schema].replace(b"  enable_user_dict: true\n", b"  enable_user_dict: false\n")
+        for switch in (b"context_ranker", b"user_memory"):
+            key = b"  - name: " + switch + b"\n    reset: "
+            expected = expected.replace(key + b"0\n", key + b"1\n")
         if portable != {**installer, schema: expected, MANIFEST: portable[MANIFEST]}:
-            raise ValueError("Only the native learning default may differ between ZIP and DEB")
+            raise ValueError("Only learning and session defaults may differ between ZIP and DEB")
         if package is not None:
             directory.mkdir(exist_ok=True, parents=True)
             rime_archive.create(archive, portable)
@@ -78,9 +81,10 @@ def qualify(directory, revision, evidence, package=None):
             if file_digest(path / MANIFEST) != runtime_hashes[name]:
                 raise ValueError("Runtime identity mismatch")
             run = base / f"{name}-default"
-            subprocess.run(
-                [ROOT / "tests/librime/run-default.sh", path, run], check=True
-            )
+            command = [ROOT / "tests/librime/run-default.sh", path, run]
+            if name == "portable":
+                command.append("--session-only")
+            subprocess.run(command, check=True)
             log = (run / "probe.log").read_bytes()
             (evidence / f"{name}.log").write_bytes(log)
             if (
@@ -89,11 +93,13 @@ def qualify(directory, revision, evidence, package=None):
             ):
                 raise ValueError("Missing fresh live joint proof")
             report["checks"][name] = sha256(log).hexdigest()
-            if name == "portable" and (
-                b"learning=off" not in log.splitlines()
-                or any((run / "profile").glob("xhup_flow_user.userdb*"))
-            ):
-                raise ValueError("Portable ZIP must run without personal learning by default")
+            if name == "portable":
+                if b"learning=off" not in log.splitlines():
+                    raise ValueError("Portable ZIP must run without personal learning by default")
+                for phase in ("first", "restart"):
+                    proof = run / f"session-{phase}.log"
+                    (evidence / proof.name).write_bytes(proof.read_bytes())
+                    report["checks"][proof.stem] = file_digest(proof)
             if name == "installer":
                 # Test the exact probe ELF and fixture installed on the target.
                 home = base / "home"

@@ -220,19 +220,37 @@ pub fn generate_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
     generate_rime_artifacts_with_learning(true)
 }
 
-/// Choose the native learning default before hashing the generated schema.
-/// The portable ZIP opts out. The installer keeps the bounded writer enabled.
+/// Keep the original installer and fully disabled defaults for existing callers.
 pub fn generate_rime_artifacts_with_learning(
     learning: bool,
 ) -> Result<Vec<RimeArtifact>, LuaBuildError> {
-    let placeholder = "{{ENABLE_USER_DICT}}";
-    if SCHEMA_TEMPLATE.matches(placeholder).count() != 1 {
-        return Err(LuaBuildError::new(
-            RIME_SCHEMA_FILENAME,
-            "expected exactly one native learning default",
-        ));
+    build_package(learning, false)
+}
+
+/// Portable ZIP: adapt within a session, without opening the native writer.
+pub fn generate_session_rime_artifacts() -> Result<Vec<RimeArtifact>, LuaBuildError> {
+    build_package(false, true)
+}
+
+fn build_package(learning: bool, session: bool) -> Result<Vec<RimeArtifact>, LuaBuildError> {
+    let reset = if session { "1" } else { "0" };
+    let mut schema_template = SCHEMA_TEMPLATE.to_owned();
+    for (placeholder, value) in [
+        (
+            "{{ENABLE_USER_DICT}}",
+            if learning { "true" } else { "false" },
+        ),
+        ("{{CONTEXT_RANKER_RESET}}", reset),
+        ("{{USER_MEMORY_RESET}}", reset),
+    ] {
+        if schema_template.matches(placeholder).count() != 1 {
+            return Err(LuaBuildError::new(
+                RIME_SCHEMA_FILENAME,
+                format!("expected exactly one {placeholder}"),
+            ));
+        }
+        schema_template = schema_template.replace(placeholder, value);
     }
-    let schema_template = SCHEMA_TEMPLATE.replace(placeholder, &learning.to_string());
     let flow_dictionary = generate_rime_flow_dictionary();
     let learn_dictionary = generate_rime_learn_dictionary();
     let (native_edges, index_id) =

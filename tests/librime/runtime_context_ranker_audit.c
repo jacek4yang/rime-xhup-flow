@@ -80,8 +80,40 @@ static RimeSessionId start(void) {
   if (!id || !rime->select_schema(id, "xhup_flow")) exit(2);
   return id;
 }
+
+/* Exercise the ZIP exactly as deployed. Never set options in this path. */
+static void commit_keys(const char *keys, const char *expected) {
+  type(keys);
+  RIME_STRUCT(RimeCommit, c);
+  int got = rime->get_commit(session, &c);
+  check(got && c.text && !strcmp(c.text, expected), "selected text committed");
+  if (got) rime->free_commit(&c);
+}
+
+static void portable_defaults(void) {
+  char status[64] = "", text[128];
+  session = start();
+  check(rime->get_option(session, "context_ranker"), "context ranking on");
+  check(rime->get_option(session, "user_memory"), "session memory on");
+  check(rime->get_property(session, "xhup_flow_learning_status", status, sizeof(status))
+        && !strcmp(status, "off"), "native learning off");
+  check(property("0"), "fresh session has no history");
+  type("lcui");
+  check(candidate(0, text, sizeof(text)) && !strcmp(text, "老师"), "initial lcui head");
+  commit_keys("2", "老是");
+  check(property("1"), "first selection recorded in memory");
+  type("lcui");
+  check(candidate(0, text, sizeof(text)) && !strcmp(text, "老是"), "recent selection promoted");
+  clear();
+  commit_keys("uij ", "时间");
+  check(property("2"), "two distinct selections recorded in memory");
+  commit_keys("lcui ", "老是");
+  rime->destroy_session(session);
+}
+
 int main(int argc, char **argv) {
-  if (argc != 3) return 2;
+  int portable = argc == 4 && !strcmp(argv[3], "--session-only");
+  if (argc != 3 && !portable) return 2;
   rime = rime_get_api();
   RIME_STRUCT(RimeTraits, traits);
   traits.app_name = "rime.xhup-session-evidence-audit";
@@ -90,6 +122,13 @@ int main(int argc, char **argv) {
   xhup_initialize(rime, &traits);
   if (rime->is_maintenance_mode()) rime->join_maintenance_thread();
   check(rime->find_module("lua") != NULL, "actual Lua registration");
+  if (portable) {
+    portable_defaults();
+    portable_defaults(); /* same process, different session */
+    rime->finalize();
+    printf("RESULT portable defaults checks=%d failures=%d\n", checks, failures);
+    return failures ? 1 : 0;
+  }
   session = start();
   check(property("0"), "new process/session does not load historical TSV");
   rime->set_option(session, "context_ranker", 0);

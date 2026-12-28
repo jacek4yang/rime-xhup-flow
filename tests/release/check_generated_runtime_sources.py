@@ -123,7 +123,7 @@ def _dependency_inputs(depfile, root):
 
 
 @contextmanager
-def compile_reference(root, target_dir=None, *, learning=True):
+def compile_reference(root, target_dir=None, *, profile="installer"):
     """Build with Cargo's locked graph, then independently generate a reference.
 
     Cargo may reuse compiled objects. Embedded input hashes and rustc dependency
@@ -171,7 +171,7 @@ def compile_reference(root, target_dir=None, *, learning=True):
     generated_source /= "runtime_sources.rs"
     with tempfile.TemporaryDirectory(prefix="xhup-compiled-reference-") as directory:
         output = Path(directory) / "package"
-        options = [] if learning else ["--no-learning"]
+        options = {"installer": [], "portable": ["--session-only"], "off": ["--no-learning"]}[profile]
         generated = subprocess.run([str(executable), "generate", "rime", *options, "--output", str(output)],
                                    cwd=root, capture_output=True, text=True)
         if generated.returncode:
@@ -239,10 +239,12 @@ def main():
     parser.add_argument("--target-dir", type=Path)
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--require-clean", action="store_true")
-    parser.add_argument("--no-learning", action="store_true", help="Verify the portable ZIP profile")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--session-only", dest="profile", action="store_const", const="portable")
+    profiles.add_argument("--no-learning", dest="profile", action="store_const", const="off")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    with compile_reference(root, args.target_dir, learning=not args.no_learning) as reference:
+    with compile_reference(root, args.target_dir, profile=args.profile or "installer") as reference:
         count = reference.verify(args.package, root)
         if args.evidence or args.require_clean:
             commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()

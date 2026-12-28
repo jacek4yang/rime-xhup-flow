@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class RimeArchive(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.reference = cls.enterClassContext(compile_reference(ROOT, learning=False))
+        cls.reference = cls.enterClassContext(compile_reference(ROOT, profile="portable"))
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -35,8 +35,8 @@ class RimeArchive(unittest.TestCase):
         for before, after in (
                 (b"switches:", b"switches:\n  - name: joint_decoder\n    reset: 1"),
                 (b"    - punct_translator", b"    - punct_translator\n    - table_translator"),
-                (b"  - name: user_memory\n    reset: 0", b"  - name: user_memory\n    reset: 1"),
-                (b"  - name: context_ranker\n    reset: 0", b"  - name: context_ranker\n    reset: 1"),
+                (b"  - name: user_memory\n    reset: 1", b"  - name: user_memory\n    reset: 0"),
+                (b"  - name: context_ranker\n    reset: 1", b"  - name: context_ranker\n    reset: 0"),
                 (b"flow:\n", b"flow:\n  ranking_policy: native-prefix-v1\n")):
             with self.subTest(after=after), self.assertRaises(ValueError):
                 archive.require_joint({**self.paths, schema: self.paths[schema].replace(before, after)})
@@ -50,10 +50,15 @@ class RimeArchive(unittest.TestCase):
         name = "xhup_flow.schema.yaml"
         schema = self.paths[name].replace(b"  enable_user_dict: false\n  enable_encoder: true",
                                           b"  enable_user_dict: true\n  enable_encoder: true")
-        installer = {**self.paths, name: schema}
-        archive.require_joint(installer, learning=True)
         with self.assertRaises(ValueError):
-            archive.require_joint(self.paths, learning=True)
+            archive.require_joint({**self.paths, name: schema})
+        for switch in (b"user_memory", b"context_ranker"):
+            key = b"  - name: " + switch + b"\n    reset: "
+            schema = schema.replace(key + b"1", key + b"0")
+        installer = {**self.paths, name: schema}
+        archive.require_joint(installer, profile="installer")
+        with self.assertRaises(ValueError):
+            archive.require_joint(self.paths, profile="installer")
         with self.assertRaises(ValueError):
             archive.create(self.work / "wrong.zip", installer)
         with self.assertRaises(ValueError):
@@ -61,7 +66,7 @@ class RimeArchive(unittest.TestCase):
 
     def test_pre_archive_cli_uses_exact_inventory(self):
         command = [sys.executable, str(ROOT / "tests/release/rime_archive.py"),
-                   "verify", "--no-learning", str(self.package)]
+                   "verify", "--session-only", str(self.package)]
         result = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         (self.package / "default.custom.yaml").unlink()

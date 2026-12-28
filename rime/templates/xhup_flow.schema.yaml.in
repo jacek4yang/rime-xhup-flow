@@ -29,10 +29,10 @@ switches:
     reset: 0
     states: [常规注释, 调试注释]
   - name: context_ranker
-    reset: 0
+    reset: {{CONTEXT_RANKER_RESET}}
     states: [关闭调序, 上下文调序]
   - name: user_memory
-    reset: 0
+    reset: {{USER_MEMORY_RESET}}
     states: [关闭会话记忆, 会话记忆]
 
 engine:
