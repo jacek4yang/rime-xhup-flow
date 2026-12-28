@@ -13,6 +13,27 @@ and back in once. To undo, open Setup and choose **Roll back**. For removal,
 choose **Remove for me** before uninstalling `xhup-flow-ime`.
 Trainer is an optional practice app. All Chinese input uses joint decoding.
 
+## 学习设置 / Learning
+
+通用 ZIP 默认关闭个人词库学习、上下文调序和会话记忆。简码、词表、
+连续组句仍可用。中文候选需要兼容的 `librime-lua` 和配套词典索引。
+DEB 保持默认尝试学习，仅在插件支持安全写入时保存选择。
+
+已有的 `xhup_flow.custom.yaml` 会覆盖方案默认值。要启用个人词库学习，
+将以下设置合并到现有的 `patch` 下，重新部署。改为 `false` 可关闭学习，
+无需删除原有用户词库。请勿重复创建 `patch` 节点。
+
+```yaml
+patch:
+  flow/enable_user_dict: true
+```
+
+The portable ZIP defaults to no persistent learning, context ranking or
+session memory. Joint decoding still requires compatible librime-lua.
+The DEB tries to enable bounded learning. To override either default,
+merge the setting above into `xhup_flow.custom.yaml` and redeploy.
+Use `false` to disable learning. Keep your existing user dictionary.
+
 ## 包内容 / Contents
 
 | 文件 | 说明 |

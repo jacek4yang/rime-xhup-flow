@@ -123,7 +123,7 @@ def _dependency_inputs(depfile, root):
 
 
 @contextmanager
-def compile_reference(root, target_dir=None):
+def compile_reference(root, target_dir=None, *, learning=True):
     """Build with Cargo's locked graph, then independently generate a reference.
 
     Cargo may reuse compiled objects. Embedded input hashes and rustc dependency
@@ -171,7 +171,8 @@ def compile_reference(root, target_dir=None):
     generated_source /= "runtime_sources.rs"
     with tempfile.TemporaryDirectory(prefix="xhup-compiled-reference-") as directory:
         output = Path(directory) / "package"
-        generated = subprocess.run([str(executable), "generate", "rime", "--output", str(output)],
+        options = [] if learning else ["--no-learning"]
+        generated = subprocess.run([str(executable), "generate", "rime", *options, "--output", str(output)],
                                    cwd=root, capture_output=True, text=True)
         if generated.returncode:
             raise ValueError(f"runtime compilation failed:\n{generated.stderr}\n{generated.stdout}")
@@ -238,9 +239,10 @@ def main():
     parser.add_argument("--target-dir", type=Path)
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--require-clean", action="store_true")
+    parser.add_argument("--no-learning", action="store_true", help="Verify the portable ZIP profile")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    with compile_reference(root, args.target_dir) as reference:
+    with compile_reference(root, args.target_dir, learning=not args.no_learning) as reference:
         count = reference.verify(args.package, root)
         if args.evidence or args.require_clean:
             commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()

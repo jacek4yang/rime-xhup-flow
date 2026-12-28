@@ -98,7 +98,7 @@ flow:
   enable_completion: true
   enable_sentence: true
   sentence_over_completion: true
-  enable_user_dict: true
+  enable_user_dict: {{ENABLE_USER_DICT}}
   enable_encoder: true
   encode_commit_history: false
   max_phrase_length: 20

@@ -214,7 +214,7 @@ def main():
     version = product_version(ROOT)
     if args.deb.name != filename(version):
         parser.error("installer must be called " + filename(version))
-    data, control = expected(payloads(args.package, ROOT))
+    data, control = expected(payloads(args.package, ROOT, learning=True))
     if args.mode == "create":
         create(args.deb, data, control)
     check(args.deb, data, control)

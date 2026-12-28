@@ -118,7 +118,9 @@ enum LearningAction {
 
 use clap::{Args, Parser, Subcommand};
 use xhup_analyzer::user_model::UserModelLoad;
-use xhup_generator::{TRAINER_DATA_FILENAME, generate_rime_artifacts, generate_trainer_dataset};
+use xhup_generator::{
+    TRAINER_DATA_FILENAME, generate_rime_artifacts_with_learning, generate_trainer_dataset,
+};
 
 /// XHUP Flow 命令行工具的参数模型(经 clap 解析构造)。
 #[derive(Debug, Parser)]
@@ -216,7 +218,13 @@ struct GenerateArgs {
 #[derive(Debug, Subcommand)]
 enum GenerateTarget {
     /// 生成便携 Rime 源包(单字词典、顶层词典与方案)
-    Rime(OutputArgs),
+    Rime {
+        #[command(flatten)]
+        args: OutputArgs,
+        /// 生成通用 ZIP 使用的方案，默认关闭用户词典学习
+        #[arg(long)]
+        no_learning: bool,
+    },
     /// 生成训练器规范数据集 xhup_flow_trainer.json
     Trainer(OutputArgs),
 }
@@ -398,7 +406,7 @@ impl From<doctor::DoctorError> for CliError {
 pub fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
         Command::Generate(args) => match args.target {
-            GenerateTarget::Rime(args) => {
+            GenerateTarget::Rime { args, no_learning } => {
                 use std::io::Read as _;
                 let source_tree = Path::new(env!("CARGO_MANIFEST_DIR"))
                     .ancestors()
@@ -434,7 +442,8 @@ pub fn run(cli: Cli) -> Result<(), CliError> {
                         ) => {}
                     Err(_) => return Err(conflict()),
                 }
-                let artifacts = generate_rime_artifacts().map_err(CliError::RuntimeBuild)?;
+                let artifacts = generate_rime_artifacts_with_learning(!no_learning)
+                    .map_err(CliError::RuntimeBuild)?;
                 let files: Vec<(&str, &str)> = artifacts
                     .iter()
                     .map(|artifact| (artifact.filename(), artifact.contents()))

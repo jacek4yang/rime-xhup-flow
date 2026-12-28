@@ -56,7 +56,7 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 | 用途 | 附件文件名 |
 | --- | --- |
 | Mint 22.3 x86_64 输入法安装器 | `xhup-flow-input-method-v3.0.1-linux-mint-22.3-amd64.deb` |
-| 所有平台的 Rime 便携方案 | `xhup-flow-rime-v3.0.1.zip` |
+| 通用 Rime 便携方案（默认关闭学习） | `xhup-flow-rime-v3.0.1-no-learning.zip` |
 | Android ARM64 Trainer | `xhup-flow-trainer-v3.0.0-android-arm64.apk` |
 | Android 多架构 Trainer | `xhup-flow-trainer-v3.0.0-android-universal.apk` |
 | Windows x64 Trainer，二选一 | `xhup-flow-trainer-v3.0.0-windows-x64-setup.exe` 或 `xhup-flow-trainer-v3.0.0-windows-x64.msi` |
@@ -64,7 +64,14 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 | Debian/Ubuntu x64 Trainer | `xhup-flow-trainer-v3.0.0-linux-amd64.deb` |
 | Fedora/RPM x64 Trainer | `xhup-flow-trainer-v3.0.0-linux-x86_64.rpm` |
 
-请使用每个附件所在发布页的 `SHA256SUMS.txt`。3.0.1 为单独的输入法更新，已在 Mint 22.3 上验证 GTK3 与 Fcitx5 实际输入。
+推荐的 [通用 ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-rime-v3.0.1-no-learning.zip)
+使用同一发布页的 [SHA256SUMS-no-learning.txt](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/SHA256SUMS-no-learning.txt)。
+其他附件使用各自发布页的 `SHA256SUMS.txt`。3.0.1 已在 Mint 22.3 上验证 GTK3 与 Fcitx5 实际输入。
+
+通用 ZIP 的个人词库学习、上下文调序和会话记忆默认全部关闭。连续组句仍需
+兼容的 `librime-lua`。已装原版 ZIP 的用户也可直接在 `xhup_flow.custom.yaml`
+的 `patch` 下合并 `flow/enable_user_dict: false`，然后重新部署。
+改成 `true` 可尝试启用学习。旧补丁优先于包内默认值，无需删除用户词库。
 
 **验收边界**：底层运行时资格不代表用户平台已经通过实际输入法验收。3.0.1 尚未在 Windows、macOS 和 Android 前端验收。Windows/macOS Trainer 未签名，macOS 未公证。遇到系统安全拦截时先核对来源、哈希和发布说明；本文不要求关闭 SmartScreen、Gatekeeper 或 Play Protect。
 
@@ -87,10 +94,11 @@ Set-Location $Work
 function Get-XhupAsset([string]$Name) {
     $Tag = if ($Name -like 'xhup-flow-trainer-*') { 'xhup-flow-v3.0.0' } else { 'xhup-flow-ime-v3.0.1' }
     $Base = "$Releases/$Tag"
-    Invoke-WebRequest "$Base/SHA256SUMS.txt" -OutFile "$Tag-SHA256SUMS.txt"
+    $List = if ($Name -like '*-no-learning.zip') { 'SHA256SUMS-no-learning.txt' } else { 'SHA256SUMS.txt' }
+    Invoke-WebRequest "$Base/$List" -OutFile "$Tag-$List"
     Invoke-WebRequest "$Base/$Name" -OutFile $Name
     $Pattern = '^[0-9a-fA-F]{64}\s+\*?' + [regex]::Escape($Name) + '$'
-    $Lines = @(Get-Content "$Tag-SHA256SUMS.txt" | Where-Object { $_ -match $Pattern })
+    $Lines = @(Get-Content "$Tag-$List" | Where-Object { $_ -match $Pattern })
     if ($Lines.Count -ne 1) { throw "哈希清单中没有唯一的文件记录：$Name" }
     $Expected = ($Lines[0] -split '\s+')[0]
     $Actual = (Get-FileHash -LiteralPath $Name -Algorithm SHA256).Hash
@@ -99,7 +107,7 @@ function Get-XhupAsset([string]$Name) {
 }
 
 $Apk = "xhup-flow-trainer-v$AssetVersion-android-universal.apk"
-$RimeZip = "xhup-flow-rime-v3.0.1.zip"
+$RimeZip = "xhup-flow-rime-v3.0.1-no-learning.zip"
 Get-XhupAsset $Apk
 Get-XhupAsset $RimeZip
 ```
@@ -119,9 +127,13 @@ download_xhup() (
         xhup-flow-trainer-*) tag=xhup-flow-v3.0.0 ;;
         *) tag=xhup-flow-ime-v3.0.1 ;;
     esac
-    curl -fL --retry 3 "$RELEASES/$tag/SHA256SUMS.txt" -o "$tag-SHA256SUMS.txt" || exit 1
+    case "$file" in
+        *-no-learning.zip) list=SHA256SUMS-no-learning.txt ;;
+        *) list=SHA256SUMS.txt ;;
+    esac
+    curl -fL --retry 3 "$RELEASES/$tag/$list" -o "$tag-$list" || exit 1
     curl -fL --retry 3 "$RELEASES/$tag/$file" -o "$file" || exit 1
-    expected=$(awk -v f="$file" '$2 == f {print $1}' "$tag-SHA256SUMS.txt") || exit 1
+    expected=$(awk -v f="$file" '$2 == f {print $1}' "$tag-$list") || exit 1
     [ "${#expected}" -eq 64 ] || { echo '缺少或重复的哈希记录'; exit 1; }
     if command -v sha256sum >/dev/null 2>&1; then
         actual=$(sha256sum "$file") || exit 1
@@ -134,7 +146,7 @@ download_xhup() (
 )
 
 APK="xhup-flow-trainer-v$ASSET_VERSION-android-universal.apk"
-RIME_ZIP="xhup-flow-rime-v3.0.1.zip"
+RIME_ZIP="xhup-flow-rime-v3.0.1-no-learning.zip"
 download_xhup "$APK" && download_xhup "$RIME_ZIP"
 ```
 

@@ -16,7 +16,13 @@
 向导仅配置当前账户，保留其他方案、快捷键和学习词库。系统自带 Lua 插件若
 缺少限额学习接口，界面会显示“学习暂停”，仍可正常联合输入。
 [安装、升级与回滚](docs/install-guide.zh-CN.md)涵盖旧版开关迁移和异常恢复。
-其他 Rime 前端可用 [3.0.1 通用 Rime ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-rime-v3.0.1.zip) 便携包。
+
+## 通用 Rime ZIP
+
+下载 [3.0.1 通用 Rime ZIP（默认关闭学习）](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-rime-v3.0.1-no-learning.zip)，
+核对 [SHA-256](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/SHA256SUMS-no-learning.txt)，
+按包内 `INSTALL.md` 合并方案并重新部署。保留简码、词表与连续组句，
+仍需兼容的 `librime-lua`。已有的自定义开关优先于包内默认值。
 
 早期发布的经典方案「小鹤音形·全码优先」(`xhup_fullcode`,冻结维护)已随
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
@@ -27,7 +33,7 @@ v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 独立输入 `lcui`，默认前三项为“老师、老是、老实”。`lcu` 仍可直接打出“老是”。
 输入 `talcuiiidc` 时首选“他老是迟到”，继续输入 `kutz` 后变为“他老是吃到苦头”。
 本次增加 18,060 个三四字词和 11 个日常短语，输入时无需网络或大模型。
-本机学习和上下文可能改变排序。
+主动开启学习或上下文调序后，候选顺序可能改变。
 
 本次仅发布输入法 DEB 与通用 ZIP。练习应用请使用
 [3.0.0 Trainer](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
@@ -146,9 +152,13 @@ Mint 安装器按项合并 `default.custom.yaml`。手工安装便携包时先�
 
 ## 学习与可选会话调序
 
-原生 `xhup_flow_user` 是唯一持久运行时学习存储。保守更新配额用尽或
-存储不可用时，候选提示“学习暂停”，仍可继续输入；导出后可显式重置。
-这不是断电不丢数据的保证。需要停用学习时，仍用同一方案，在 `xhup_flow.custom.yaml` 的 `patch` 下设 `flow/enable_user_dict: false` 后重新部署。
+推荐的通用 ZIP 默认关闭个人词库学习。Mint DEB 和最初发布的 3.0.1 ZIP
+默认尝试学习。若需更改，请将 `flow/enable_user_dict: true`（开启）或
+`flow/enable_user_dict: false`（关闭）合并到 `xhup_flow.custom.yaml`
+的 `patch` 下，再重新部署。切换开关无需删除已有词库。
+
+开启后，原生 `xhup_flow_user` 是唯一持久学习存储。插件缺少所需接口、
+更新配额用尽或存储不可用时，候选提示“学习暂停”，仍可继续输入。
 
 `context_ranker` 和 `user_memory` 均默认关闭；后者现为**会话记忆**，
 最多保留 512 项、每项 256 字节，关闭即清除，重启不保留。
