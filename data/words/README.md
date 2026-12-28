@@ -106,3 +106,25 @@ cargo run -p xhup-generator --example extract_wanxiang_words -- \
 例如「先试一下」「再核对一遍」「写得更短」「能不能复现」。它帮助组句保留「再／在」、
 「得／的」和同音词的上下文区别，不把句子或聊天记录作为词条。与计算机术语共用相同的
 读音和编码校验；仅追加到 Flow，不覆盖原词条或权重，不改变混输、切换键、静态菜单或默认开关。
+
+## 组句补充词与日常短语
+
+[flow_updates.tsv](flow_updates.tsv) 收录 18,060 个三四字词。原始词典来自
+[万象数据的固定快照](https://github.com/amzxyz/rime-wanxiang-data/tree/58e9de925edb21e4c8ca9bbdc906c5e0a6f0fcbc/dicts)
+中的 `jichu.dict.yaml` 和 `duoyin.dict.yaml`，按 [CC BY 4.0](LICENSE.wanxiang) 使用。
+[提取脚本](../../tools/refresh_flow.py) 先验证两个文件的 SHA-256，选取分数至少为
+64、读音均可编码的三四字词。去调后，每个词形保留最高分读音，平分时取读音序列
+字典序较大者。排除已收录的同词同读关系及与自编词表重复的词形。
+
+在仓库根目录运行以下命令复核。离线时可在脚本名后加上含 `jichu` 和 `duoyin`
+两个原始文件的目录。构建与输入均使用仓库内的 TSV，无需联网。
+
+```sh
+python3 tools/refresh_flow.py > /tmp/flow-proposed.tsv &&
+  cmp data/words/flow_updates.tsv /tmp/flow-proposed.tsv
+```
+
+生成器检查规范读音和对应的两键音码。增量词与 [自编短语](chinese_phrase_chunks.tsv)
+只补充缺少的组句关系，统一权重为 64，保留已有关系的词频。独立输入
+`lcui` 时，联合排序仅在未学习的“老是、老师”占前两位时交换两项。
+组句仍使用原始词频。例如“老是迟到”和“吃到苦头”可与不同主语组合。

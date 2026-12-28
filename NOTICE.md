@@ -90,6 +90,11 @@ SHA-256：
 
 ## hot 与 extended 词语数据
 
+增量词表 [flow_updates.tsv](data/words/flow_updates.tsv) 来自
+[amzxyz/rime-wanxiang-data 的 jichu 与 duoyin](https://github.com/amzxyz/rime-wanxiang-data/tree/58e9de925edb21e4c8ca9bbdc906c5e0a6f0fcbc/dicts)，
+依据 [CC BY 4.0](data/words/LICENSE.wanxiang) 使用。项目去除声调，核对规范读音和编码，去重并统一赋予补充词权重。
+详见[提取说明](data/words/README.md)和[文件摘要](data/xhup/sources.tsv)。
+
 `data/words/wanxiang_base_words.tsv`（hot）与
 `data/words/wanxiang_extended_words.tsv`（其余完整合法快照）提取自万象
 基础词库并归一化到本项目规范读音：

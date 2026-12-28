@@ -24,7 +24,8 @@ local function node(keys, text, value)
            previous={}, edge={keys=keys, text=text, codes={1}, native_key="a ",
                word=utf8.len(text)>1, source="canonical"} }
 end
-local function rank(code, nodes, exact, candidates, fixed, user, dictionary)
+local function rank(code, nodes, exact, candidates, fixed, user, dictionary, offset)
+  local start = offset or 7
   local memory = dictionary or {lang_name="test", dict_lookup=function() end, iter_dict=stream({})}
   local aliases = { dict_lookup=function() end, iter_dict=stream(exact) }
   local properties = {}
@@ -36,19 +37,32 @@ local function rank(code, nodes, exact, candidates, fixed, user, dictionary)
     query_count=0, user_lookup_count=0,
     lexical_score=function(_,weight) return weight end, transition_score=function() return 0 end,
   }
-  local next_item = policy.rank(code,{start=7,_end=7+#code},env,nodes,
+  local next_item = policy.rank(code,{start=start,_end=start+#code},env,nodes,
                                 function() return {} end,false)
   local output,seen = {},{}
   for i=1,1000 do
     local item, origin = next_item()
     if not item then return output,properties end
     check(not seen[item.text], "one visible surface")
-    check(item.start==7 and item._end>7 and item._end<=7+#code, "raw key range")
+    check(item.start==start and item._end>start and item._end<=start+#code, "raw key range")
     check(origin=="exact" or origin=="learned" or origin=="lattice" or origin=="lexical", "missing origin")
     seen[item.text]=true
     output[i]=item
   end
   error("unbounded menu")
+end
+do
+  local choices = {{text="老是"}, {text="老师"}, {text="老实"}}
+  local function isolated(start, candidates, fixed)
+    return rank("lcui", {}, choices, candidates or {}, fixed, nil, nil, start)
+  end
+  local head = isolated(0)
+  check(head[1].text=="老师" and head[2].text=="老是" and head[3].text=="老实",
+        "only the default standalone spelling changes order")
+  check(isolated(7)[1].text=="老是", "preserve a remaining segment")
+  check(isolated(0, {}, {lcui="老是"})[1].text=="老是", "fixed shortcuts take precedence")
+  local learned = {text="老是", start=0, _end=4, type="user_table"}
+  check(isolated(0, {learned})[1]==learned, "keep the learned native candidate")
 end
 local echoed = proposal("你好", 4, "table", -1e8)
 local rival = proposal("拟好", 4, "table", 1e8)

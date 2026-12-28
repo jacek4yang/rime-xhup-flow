@@ -269,6 +269,15 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
       row.score = score(row, input:sub(1, row.finish - start), direct_words[row.finish])
     end
     table.sort(ranked, before)
+    -- Prefer the noun on its own. Keep the adverb frequency in longer paths
+    -- and let actual user choices and session evidence take precedence.
+    if complete and start == 0 and input == "lcui" and #ranked >= 2 then
+      local a, b = ranked[1], ranked[2]
+      if a.exact and b.exact and a.text == "老是" and b.text == "老师"
+          and not a.protected and not a.learned and (a.user or 0) == 0 then
+        ranked[1], ranked[2] = b, a
+      end
+    end
     if first then session_evidence(input, ranked, env) end
     return ranked
   end

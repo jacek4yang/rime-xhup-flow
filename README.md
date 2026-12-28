@@ -6,7 +6,7 @@
 
 ## Linux Mint 22.3 x86_64 快速安装
 
-1. 下载 [XHUP Flow 3.0.0 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0/xhup-flow-input-method-v3.0.0-linux-mint-22.3-amd64.deb)。
+1. 下载 [XHUP Flow 3.0.1 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-input-method-v3.0.1-linux-mint-22.3-amd64.deb)。
    核对 `SHA256SUMS.txt` 后双击，用系统软件包安装器确认依赖并授权。
 2. 从应用菜单打开 **XHUP Flow 输入法**。完成当前输入，再选择安装。
    仅首次切换到 Fcitx5 时，按向导提示注销后重新登录，等待向导自动完成验证。
@@ -16,19 +16,29 @@
 向导仅配置当前账户，保留其他方案、快捷键和学习词库。系统自带 Lua 插件若
 缺少限额学习接口，界面会显示“学习暂停”，仍可正常联合输入。
 [安装、升级与回滚](docs/install-guide.zh-CN.md)涵盖旧版开关迁移和异常恢复。
-其他 Rime 前端可用 [3.0.0 通用 Rime ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-v3.0.0/xhup-flow-rime-v3.0.0.zip) 便携包。
+其他 Rime 前端可用 [3.0.1 通用 Rime ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.1/xhup-flow-rime-v3.0.1.zip) 便携包。
 
 早期发布的经典方案「小鹤音形·全码优先」(`xhup_fullcode`,冻结维护)已随
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 [docs/legacy-fullcode-scheme.md](docs/legacy-fullcode-scheme.md)。
 
+## 3.0.1 输入法更新
+
+独立输入 `lcui`，默认前三项为“老师、老是、老实”。`lcu` 仍可直接打出“老是”。
+输入 `talcuiiidc` 时首选“他老是迟到”，继续输入 `kutz` 后变为“他老是吃到苦头”。
+本次增加 18,060 个三四字词和 11 个日常短语，输入时无需网络或大模型。
+本机学习和上下文可能改变排序。
+
+本次仅发布输入法 DEB 与通用 ZIP。练习应用请使用
+[3.0.0 Trainer](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
+
 ## 发布验收范围
 
-当前源码版本为 **3.0.0**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
-中实际发布的附件才是可下载构建。3.0 不沿用任何旧版平台豁免。
+当前源码版本为 **3.0.1**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+中实际发布的附件才是可下载构建。3.0.1 为单独的输入法更新，验证范围见该版本的发布说明。
 
-RC 不等于全平台成熟正式版。正式发布须在至少一个平台用当前版本的准确安装包通过全部十五项验收；
-每次构建的 `ACCEPTANCE.json` 明示实际状态，`UNVERIFIED` 始终表示尚未验证。
+包含 Trainer 的整套产品正式发布须在至少一个平台用当前版本的准确安装包通过全部十五项验收；
+整套产品的 `ACCEPTANCE.json` 明示实际状态，`UNVERIFIED` 始终表示尚未验证。
 Linux 底层 librime 测试不能替代 Windows Weasel、macOS Squirrel、Android
 Fcitx5-Rime 或完整 Linux 桌面体验验收。Windows/macOS 包未签名，macOS 未公证；
 请核对来源和 SHA-256，不要关闭系统防护。

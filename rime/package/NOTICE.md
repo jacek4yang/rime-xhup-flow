@@ -25,6 +25,9 @@ Trainer 安装包将相同字节的许可按来源放在
   经过读音规范化、过滤、分层、码表投影及简码选择；不因编译改授 LGPL。
   单字来源提交 `7ec998b28c9a5c57260d2ba24b264c1c1820e0ef`；
   词语来源提交 `4618d67a978ff4f41b165c10b35558d38e333ab1`。
+- 增量三四字词来自 https://github.com/amzxyz/rime-wanxiang-data
+  的 jichu 和 duoyin 词典，提交 `58e9de925edb21e4c8ca9bbdc906c5e0a6f0fcbc`。
+  按 CC BY 4.0 使用，许可全文同上。去调、筛选并去重后统一赋予补充词权重。
 - 规范读音来自 https://github.com/mozillazg/pinyin-data ，
   提交 `923b108dc5d45dee061324c011b478fb649f8b73`，
   Copyright (c) 2016 mozillazg，MIT；全文与版权声明见
