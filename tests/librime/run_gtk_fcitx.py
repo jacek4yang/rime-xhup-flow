@@ -168,6 +168,16 @@ def inside(args):
                 ("q", "去"), ("jqu", "就是"), ("jbzqu", "进去"),
                 ("nihcnzqu", "你好去"), ("nihcnznihcnzqu", "你好你好去"),
                 ("nihcvegeuurufawojtdesuduhduikeyi", "你好这个输入法我觉得速度还是可以"),
+                ("lcui", "老师"), ("lcu", "老是"), ("lui", "老师"),
+                ("wolcuiiidc", "我老是迟到"), ("talcuiiidc", "他老是迟到"),
+                ("talcuiiidckutz", "他老是吃到苦头"),
+                ("lcuibuvizoye", "老师布置作业"),
+                ("jbtmlcuibuvilezoye", "今天老师布置了作业"),
+                ("wozvjblcuiwhdsxi", "我最近老是忘东西"),
+                ("wwufmelcuiiuco", "为什么老是出错"),
+                ("vegerrjmlcuikavu", "这个软件老是卡住"),
+                ("zorfyclcui", "做人要老实"),
+                ("wolcuiwhjiddycui", "我老是忘记带钥匙"),
             )
             for index, (keys, expected) in enumerate(cases):
                 case = dict(keys=keys, expected=expected, result="FAIL", screenshot=f"screen-{index}.png")

@@ -1,4 +1,4 @@
-//! 项目自有的计算机术语和中文短语，仅使用已有两键音码。
+//! 自编术语、中文短语和万象增量词，仅使用已有两键音码。
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -9,6 +9,7 @@ use crate::char_codes::finalized_char_code_entries;
 
 const TECHNICAL: &str = include_str!("../../../data/words/technical_terms.tsv");
 const CHINESE: &str = include_str!("../../../data/words/chinese_phrase_chunks.tsv");
+const UPDATES: &str = include_str!("../../../data/words/flow_updates.tsv");
 
 /// 编辑权重，不是语料频率；不上调静态层或既有词条。
 pub(crate) const EDITORIAL_WEIGHT: u32 = 64;
@@ -26,6 +27,9 @@ pub(crate) fn editorial_phrase_codes() -> &'static [(&'static str, String)] {
         rows.extend(
             parse_terms(CHINESE, &primitives)
                 .expect("chinese_phrase_chunks.tsv 必须使用已有规范音码"),
+        );
+        rows.extend(
+            parse_terms(UPDATES, &primitives).expect("flow_updates.tsv 必须使用已有规范音码"),
         );
         let mut forms = BTreeSet::new();
         for (text, _) in &rows {
