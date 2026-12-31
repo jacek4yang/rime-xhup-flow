@@ -68,8 +68,8 @@ class Configuration(unittest.TestCase):
             new = config.migrate(old, schema(config.V2))
             self.assertEqual(config.migrate(new, schema(config.SWITCHES)), new)
             values = yaml.safe_load(new)["patch"]
-            self.assertEqual(len(values), len(config.SWITCHES) + 1)
-            for i, name in enumerate(config.SWITCHES):
+            self.assertEqual(len(values), len(config.V3) + 1)
+            for i, name in enumerate(config.V3):
                 self.assertEqual(
                     values[f"switches/@{i}/reset"], config.V2.index(name) % 2
                 )
@@ -80,6 +80,16 @@ class Configuration(unittest.TestCase):
                 yaml.safe_load(config.migrate(text, schema(config.V2))), {"patch": {}}
             )
             self.assertEqual(config.migrate(text, schema(config.SWITCHES)), text)
+
+    def test_neural_switch_does_not_reinterpret_existing_positions(self):
+        patch = "patch: {switches/@5/reset: 0, switches/@6/reset: 1}"
+        self.assertEqual(config.migrate(patch, schema(config.V3)), patch)
+        enabled = "patch: {switches/@7/reset: 1}"
+        self.assertEqual(config.migrate(enabled, schema(config.SWITCHES)), enabled)
+        with self.assertRaises(config.Conflict):
+            config.migrate(enabled, schema(config.V3))
+        self.assertIn("@6/reset", config.migrate(enabled, schema(config.V2)))
+        self.assertNotIn("@7/reset", config.migrate(enabled, schema(config.V2)))
 
     def test_v1_preserves_quick_hint_and_refuses_later_positions(self):
         old = schema(("ascii_mode", "ascii_punct", "full_shape", "quick_hint"))

@@ -19,7 +19,9 @@ def require_joint(contents, *, profile="portable"):
             or "xhup_flow_static.schema.yaml" in contents
             or "xhup_flow.custom.yaml" in contents
             or names != ["ascii_mode", "ascii_punct", "full_shape", "quick_hint",
-                         "debug_candidate_annotations", "context_ranker", "user_memory"]):
+                         "debug_candidate_annotations", "context_ranker", "user_memory",
+                         "neural_ranker"]
+            or schema["switches"][-1].get("reset") != 0):
         raise ValueError("The public scheme must have no decoder switch or alternate defaults")
     engine = schema["engine"]
     if (engine.get("translators") != ["punct_translator", "lua_translator@*xhup_flow.native_tail"]
@@ -37,7 +39,7 @@ def require_joint(contents, *, profile="portable"):
             or any(schema[key]["enable_user_dict"] is not False
                    for key in ("translator", "flow_aliases", "flow_readonly", "flow_lookup"))):
         raise ValueError("Unexpected native learning or session memory default")
-    required = {"guard", "joint_policy", "native_tail", "joint_decoder", "mixed_words",
+    required = {"guard", "joint_policy", "neural_ranker", "native_tail", "joint_decoder", "mixed_words",
                 "prefix_index", "data/mixed_prefixes", "data/joint_scores", "data/native_edges"}
     required.update(f"data/prefix_{i:02d}" for i in range(48))
     if not all(contents.get(f"lua/xhup_flow/{name}.lua") for name in required):

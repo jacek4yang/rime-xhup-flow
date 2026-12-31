@@ -362,7 +362,7 @@ function M.init(env)
   end
 end
 
-local function search(input, segment, env)
+local function search(input, segment, env, clipped)
   local joint = env.joint
   -- Only immutable projections are deferred. This leaves the frontend free
   -- to deliver startup control events. Every query, even one key, must
@@ -393,7 +393,7 @@ local function search(input, segment, env)
   end
   env.lookup_count = stats.lookups
   local bounded = stats.normalization_budget > 0 or stats.truncated > 0 or result.truncated_edges > 0
-  return env.policy.rank(input, segment, env, result.paths, alternatives, bounded)
+  return env.policy.rank(input, segment, env, result.paths, alternatives, bounded, clipped)
 end
 
 function M.func(input, segment, env)
@@ -412,7 +412,7 @@ function M.func(input, segment, env)
     span = Segment(segment.start, segment.start + #raw)
     span.tags = segment.tags
   end
-  local ok, next_candidate, bounded = pcall(search, raw, span, env)
+  local ok, next_candidate, bounded = pcall(search, raw, span, env, #raw < #input)
   if not ok then fault(env, "query", segment); return end
   local first = true
   while true do

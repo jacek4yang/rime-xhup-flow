@@ -34,6 +34,9 @@ switches:
   - name: user_memory
     reset: {{USER_MEMORY_RESET}}
     states: [关闭会话记忆, 会话记忆]
+  - name: neural_ranker
+    reset: 0
+    states: ["\u5e38\u89c4\u6392\u5e8f", "\u795e\u7ecf\u6392\u5e8f"]
 
 engine:
   processors:

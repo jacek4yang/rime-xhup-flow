@@ -37,10 +37,11 @@ class RimeArchive(unittest.TestCase):
                 (b"    - punct_translator", b"    - punct_translator\n    - table_translator"),
                 (b"  - name: user_memory\n    reset: 1", b"  - name: user_memory\n    reset: 0"),
                 (b"  - name: context_ranker\n    reset: 1", b"  - name: context_ranker\n    reset: 0"),
+                (b"  - name: neural_ranker\n    reset: 0", b"  - name: neural_ranker\n    reset: 1"),
                 (b"flow:\n", b"flow:\n  ranking_policy: native-prefix-v1\n")):
             with self.subTest(after=after), self.assertRaises(ValueError):
                 archive.require_joint({**self.paths, schema: self.paths[schema].replace(before, after)})
-        for missing in ("guard", "joint_policy", "data/prefix_05"):
+        for missing in ("guard", "joint_policy", "neural_ranker", "data/prefix_05"):
             broken = dict(self.paths)
             del broken[f"lua/xhup_flow/{missing}.lua"]
             with self.assertRaises(ValueError):

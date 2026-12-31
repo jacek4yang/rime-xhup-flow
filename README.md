@@ -29,6 +29,8 @@
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 [docs/legacy-fullcode-scheme.md](docs/legacy-fullcode-scheme.md)。
 
+[Optional offline neural ranking](docs/neural-ranker.md) is available in preview builds and off by default.
+
 ## 3.0.2 输入法更新
 
 通用 ZIP 在新会话里输入 `lcui`，前三项为“老师、老是、老实”。按 2 选“老是”，
