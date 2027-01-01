@@ -1,5 +1,16 @@
 # 更新记录
 
+## Input method v3.1.0
+
+- Enable offline neural ranking by default in both the portable ZIP and
+  Mint DEB. A single learned ReLU reuses dictionary evidence and can swap
+  the first candidate with another member of the complete top five.
+- Preserve fixed first choices, native ties, prefix selection, session
+  preferences and the existing learning defaults. Keep the original
+  order available via the [neural_ranker switch](docs/neural-ranker.md).
+- Add real librime checks for the default, opt-out, independent sessions,
+  backspace and commit. Trainer downloads remain at 3.0.0.
+
 ## 输入法 v3.0.2
 
 - 通用 Rime ZIP 默认开启会话记忆和上下文调序，关闭个人词库学习。

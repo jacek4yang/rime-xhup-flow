@@ -1,12 +1,13 @@
-# Optional offline neural ranking
+# Offline neural ranking
 
-This feature is in the preview source build. The published 3.0.2
-downloads predate it. The switch is off by default in every profile.
+Both 3.1.0 packages enable neural ranking by default. Existing
+overrides still apply. You can turn it off without changing how
+session memory or native learning works.
 
 ## Try it
 
 Use a compatible librime-lua frontend and the package built from this
-branch. For a manual Rime profile, follow INSTALL.md in the portable
+version. For a manual Rime profile, follow INSTALL.md in the portable
 package. Back up your configuration, keep your custom patches and merge
 the schema list. Do not replace an installer-managed profile with a
 portable one. The portable profile keeps session memory but does not
@@ -19,14 +20,14 @@ With neural ranking, it ends in U+4E86. The existing lcui preference
 is unchanged. Commit as usual. Personal or session evidence may affect
 the result. Toggle the switch off to return to standard ordering.
 
-For a persistent preference, verify that the eighth switch in your
+To keep standard ranking across restarts, verify that the eighth switch in your
 installed xhup_flow.schema.yaml is named neural_ranker. Append the
 following entry to the existing patch mapping in xhup_flow.custom.yaml,
 or create the file as shown if absent. Redeploy after editing.
 
 ```yaml
 patch:
-  switches/@7/reset: 1
+  switches/@7/reset: 0
 ```
 
 Do not create a second patch mapping. On an older v2 scheme position
@@ -51,7 +52,7 @@ sessions or persist input, scores or model updates. No network service
 or additional dictionary is required. Existing session and native
 learning settings apply independently.
 
-The switch is experimental. Generated-input evaluations found both gains
+The model is small and can make mistakes. Generated-input evaluations found both gains
 and losses, with uncertainty on full codes. A full-code spelling can
 also be a valid mixed-code sequence. A correction can displace a wanted
 first choice. It cannot recover a target outside the head.
@@ -66,7 +67,7 @@ temporary Rime profile.
 work=$(mktemp -d)
 cargo run --locked -p xhup-cli -- generate rime --session-only --output "$work/portable"
 bash tests/librime/run-default.sh "$work/portable" "$work/test" --session-only
-python3 tests/release/rime_archive.py create "$work/portable" "$work/preview.zip"
+python3 tests/release/rime_archive.py create "$work/portable" "$work/xhup-flow-rime-v3.1.0.zip"
 ```
 
 The native switch test checks both directions, the first-five set,

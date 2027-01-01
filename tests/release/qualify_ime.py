@@ -93,6 +93,11 @@ def qualify(directory, revision, evidence, package=None):
             ):
                 raise ValueError("Missing fresh live joint proof")
             report["checks"][name] = sha256(log).hexdigest()
+            neural = (run / "neural.log").read_bytes()
+            if b"PASS neural switch, head, sessions, backspace and commit" not in neural.splitlines():
+                raise ValueError("Missing default-on neural replay proof")
+            (evidence / f"{name}-neural.log").write_bytes(neural)
+            report["checks"][name + "_neural"] = sha256(neural).hexdigest()
             if name == "portable":
                 if b"learning=off" not in log.splitlines():
                     raise ValueError("Portable ZIP must run without personal learning by default")

@@ -21,7 +21,7 @@ def require_joint(contents, *, profile="portable"):
             or names != ["ascii_mode", "ascii_punct", "full_shape", "quick_hint",
                          "debug_candidate_annotations", "context_ranker", "user_memory",
                          "neural_ranker"]
-            or schema["switches"][-1].get("reset") != 0):
+            or schema["switches"][-1].get("reset") != 1):
         raise ValueError("The public scheme must have no decoder switch or alternate defaults")
     engine = schema["engine"]
     if (engine.get("translators") != ["punct_translator", "lua_translator@*xhup_flow.native_tail"]

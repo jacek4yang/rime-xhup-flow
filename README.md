@@ -6,7 +6,7 @@
 
 ## Linux Mint 22.3 x86_64 快速安装
 
-1. 下载 [XHUP Flow 3.0.2 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/xhup-flow-input-method-v3.0.2-linux-mint-22.3-amd64.deb)。
+1. 下载 [XHUP Flow 3.1.0 输入法安装包](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.1.0/xhup-flow-input-method-v3.1.0-linux-mint-22.3-amd64.deb)。
    核对 `SHA256SUMS.txt` 后双击，用系统软件包安装器确认依赖并授权。
 2. 从应用菜单打开 **XHUP Flow 输入法**。完成当前输入，再选择安装。
    仅首次切换到 Fcitx5 时，按向导提示注销后重新登录，等待向导自动完成验证。
@@ -19,8 +19,8 @@
 
 ## 通用 Rime ZIP
 
-下载 [3.0.2 通用 Rime ZIP（仅会话调序）](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/xhup-flow-rime-v3.0.2.zip)，
-核对 [SHA-256](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/SHA256SUMS.txt)，
+下载 [3.1.0 通用 Rime ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.1.0/xhup-flow-rime-v3.1.0.zip)，
+核对 [SHA-256](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.1.0/SHA256SUMS.txt)，
 按包内 `INSTALL.md` 合并方案并重新部署。默认开启会话记忆和上下文调序，
 关闭个人词库学习。保留简码、词表与连续组句，
 仍需兼容的 `librime-lua`。已有的自定义开关优先于包内默认值。
@@ -29,9 +29,11 @@
 v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 [docs/legacy-fullcode-scheme.md](docs/legacy-fullcode-scheme.md)。
 
-[Optional offline neural ranking](docs/neural-ranker.md) is available in preview builds and off by default.
+[Offline neural ranking](docs/neural-ranker.md) is enabled by default in
+3.1.0. Try `xiybln` in a fresh session. Toggle `neural_ranker` in the
+Rime switcher to return to standard ranking. Existing overrides win.
 
-## 3.0.2 输入法更新
+## 3.1.0 输入法更新
 
 通用 ZIP 在新会话里输入 `lcui`，前三项为“老师、老是、老实”。按 2 选“老是”，
 再输入 `uij` 加空格提交“时间”，此时输入 `lcui` 会优先显示“老是”。
@@ -45,8 +47,8 @@ v1 收口从 main 移除;既有版本仍可从 Releases 下载,文档见
 
 ## 发布验收范围
 
-当前源码版本为 **3.0.2**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
-中实际发布的附件才是可下载构建。3.0.2 为单独的输入法更新，验证范围见该版本的发布说明。
+当前源码版本为 **3.1.0**（发布状态以 GitHub 为准）；只有 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)
+中实际发布的附件才是可下载构建。3.1.0 为单独的输入法更新，验证范围见该版本的发布说明。
 
 包含 Trainer 的整套产品正式发布须在至少一个平台用当前版本的准确安装包通过全部十五项验收；
 整套产品的 `ACCEPTANCE.json` 明示实际状态，`UNVERIFIED` 始终表示尚未验证。

@@ -34,19 +34,19 @@ static int exercise(RimeApi *api, RimeSessionId s, RimeSessionId other) {
   Bool context = api->get_option(s, "context_ranker");
   XhupDecision a = {0}, b = {0};
   Head before, after, again;
-  if (api->get_option(s, option) ||
-      !read_head(api, s, "xiybln", &a, &before, stock)) return 0;
-  api->set_option(s, option, True);
-  if (!api->get_option(s, option) || api->get_option(other, option) ||
-      !read_head(api, other, "xiybln", &b, &again, stock) ||
-      !read_head(api, s, "lcui", &a, &after, teacher) ||
+  /* Check both unmodified defaults before changing any option. */
+  if (!api->get_option(s, option) || !api->get_option(other, option) ||
       !read_head(api, s, "xiybln", &a, &after, learned)) return 0;
+  api->set_option(s, option, False);
+  if (api->get_option(s, option) || !api->get_option(other, option) ||
+      !read_head(api, s, "xiybln", &a, &before, stock) ||
+      !read_head(api, other, "xiybln", &b, &again, learned) ||
+      !read_head(api, other, "lcui", &b, &again, teacher)) return 0;
   for (int i = 0; i < 5; ++i) {
     int matches = 0;
     for (int j = 0; j < 5; ++j) matches += !strcmp(before.text[i], after.text[j]);
     if (matches != 1) return 0;
   }
-  api->set_option(s, option, False);
   if (!read_head(api, s, "xiybln", &a, &again, stock)) return 0;
   for (int i = 0; i < 5; ++i) if (strcmp(before.text[i], again.text[i])) return 0;
   api->set_option(s, option, True);
