@@ -41,9 +41,12 @@ One fixed ReLU and an affine readout compare at most five full-span
 candidates after native scoring and before session preferences. Only
 the winner and first candidate swap. Scores, dictionary contents and
 learning settings stay unchanged. The option skips clipped input,
-remaining segments after a prefix choice, one-key input, protected or
+remaining segments after a prefix choice, codes of up to three keys,
+protected or
 learned heads, user rewards, missing evidence and leading native ties.
-The standalone lcui rule retains priority. Final score ties keep order.
+Short abbreviations can also spell a single shaped character. Keeping
+the native head preserves the phrase on lui. The standalone lcui rule
+retains priority. Final score ties keep order.
 
 The scorer reuses the existing alias reverse index. It keeps at most
 128 dictionary feature values for one-, two- or three-character strings
