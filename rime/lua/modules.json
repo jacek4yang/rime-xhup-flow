@@ -8,6 +8,7 @@
     "xhup_flow/joint_policy.lua",
     "xhup_flow/mixed_words.lua",
     "xhup_flow/native_tail.lua",
+    "xhup_flow/neural_ranker.lua",
     "xhup_flow/prefix_index.lua",
     "xhup_flow/quick_hint.lua",
     "xhup_flow/user_memory.lua"

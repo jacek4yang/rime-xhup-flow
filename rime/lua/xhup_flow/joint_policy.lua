@@ -150,7 +150,7 @@ local function session_evidence(input, rows, env)
   for i, index in ipairs(order) do rows[i] = head[index] end
 end
 
-function M.rank(input, segment, env, nodes, alternatives, bounded)
+function M.rank(input, segment, env, nodes, alternatives, bounded, clipped)
   local start, finish = segment.start, segment._end
   local rows, unique, pending, direct_words = {}, {}, {}, {}
   local function record(text, last)
@@ -277,6 +277,9 @@ function M.rank(input, segment, env, nodes, alternatives, bounded)
           and not a.protected and not a.learned and (a.user or 0) == 0 then
         ranked[1], ranked[2] = b, a
       end
+    elseif complete and start == 0 and not clipped and #input > 1 and #ranked > 1
+        and env.engine.context:get_option("neural_ranker") then
+      require("xhup_flow.neural_ranker").reorder(ranked, #input, env.reverse, env.lexical_cache)
     end
     if first then session_evidence(input, ranked, env) end
     return ranked

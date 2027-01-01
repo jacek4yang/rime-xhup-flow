@@ -7,7 +7,7 @@ from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
 SCHEME = "xhup_flow"
 OLD_IDS = {"xhup_flow_static", "xhup_four_key", "xhup_fullcode"}
-SWITCHES = (
+V3 = (
     "ascii_mode",
     "ascii_punct",
     "full_shape",
@@ -16,8 +16,9 @@ SWITCHES = (
     "context_ranker",
     "user_memory",
 )
-V1 = SWITCHES[:4]
-V2 = V1 + ("joint_decoder",) + SWITCHES[4:]
+V1 = V3[:4]
+V2 = V1 + ("joint_decoder",) + V3[4:]
+SWITCHES = V3 + ("neural_ranker",)
 
 
 class Conflict(ValueError):
@@ -216,7 +217,7 @@ def migrate(text, previous_schema):
         match = re.fullmatch(r"switches/@([0-9]+)/reset", key)
         if (
             not match
-            or names not in (SWITCHES, V1, V2)
+            or names not in (SWITCHES, V1, V2, V3)
             or scalar(value) not in ("0", "1")
         ):
             raise Conflict(

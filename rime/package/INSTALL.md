@@ -34,6 +34,21 @@ patch:
   flow/enable_user_dict: false
 ```
 
+Offline neural ranking is on by default in both 3.1.0 packages. To
+return to standard ranking, toggle neural_ranker in the Rime switcher.
+For a persistent opt-out, merge the following setting under the existing
+patch in xhup_flow.custom.yaml and redeploy.
+
+```yaml
+patch:
+  switches/@7/reset: 0  # neural_ranker
+```
+
+Verify the switch name before using this index. In v2, position 7 was
+user_memory. Migrate legacy switch indices by name and remove this
+new override before downgrading. On a fresh profile, try xiybln with
+the switch on and off to compare the first candidate.
+
 The portable ZIP enables context ranking and session memory by default.
 Selected text stays in memory for the current session only. Persistent
 learning is off. The Mint DEB defaults to bounded native learning with

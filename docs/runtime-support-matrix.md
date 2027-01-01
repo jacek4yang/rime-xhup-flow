@@ -10,6 +10,7 @@
 | Flow | 所有中文候选都由 `joint_policy` 合并排序。一级简码、FIXED_FIRST 受保护 | 逐键决策及选中来源、编辑、部分选择、最终提交、全量可达与名次变化 |
 | 原生学习 | 唯一持久写入器 `xhup_flow_user`；API/存储/配额约束 | 实际上屏后导出计数、重启、配额拒绝前后字节相同 |
 | 旧 Lua | 能力探测，不按版本名猜 API；不满足有界学习接口时只读并显示原因 | 真实旧绑定输入、状态、无学习条目及重启不写入 |
+| Offline neural ranking (`neural_ranker`) | On by default for ZIP and DEB, with a standard-order switch | Real two-session replay, opt-out and commit tests |
 | 上下文调序 (`context_ranker`) | ZIP 默认开启，DEB 默认关闭。默认在前三个候选内调序，保护固定首选 | Lua 边界/尾流身份测试 + 真正 librime 菜单 |
 | 会话记忆 (`user_memory`) | ZIP 默认开启，DEB 默认关闭。会话内计数，关闭即清理，不落盘 | 不观察关闭态提交、会话隔离、重启为空、旧 TSV 不变 |
 | 联合解码 | 唯一中文路径，保留竞争切分与未消费尾键。Lua/索引故障需要修复 | 原包无补丁验收，故障对照必须失败，独立语料逐模式检查 |

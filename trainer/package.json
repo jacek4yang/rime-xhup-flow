@@ -1,7 +1,7 @@
 {
   "name": "trainer",
   "private": true,
-  "version": "3.0.2",
+  "version": "3.1.0",
   "type": "module",
   "packageManager": "pnpm@11.24.0",
   "scripts": {

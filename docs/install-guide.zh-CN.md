@@ -1,12 +1,18 @@
-# XHUP Flow v3.0.2 安装与迁移指南
+# XHUP Flow v3.1.0 安装与迁移指南
 
-> 本指南对应 [v3.0.2 发布附件](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-ime-v3.0.2)。
+> 本指南对应 [v3.1.0 发布附件](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-ime-v3.1.0)。
 > 请以 Release 中实际附件、SHA-256 和验收范围为准。
+
+[Offline neural ranking](neural-ranker.md) is enabled by default in both
+3.1.0 packages. To disable it, toggle `neural_ranker` or merge
+`switches/@7/reset: 0` into the existing `patch` in `xhup_flow.custom.yaml`
+and redeploy. Check that switch 7 has this name before using the index.
+On 2.x it was `user_memory`. Migrate old overrides by name.
 
 ## Mint 22.3 x86_64 图形安装
 
 1. 打开 [Releases](https://github.com/jacek4yang/rime-xhup-flow/releases)，
-   下载 [xhup-flow-input-method-v3.0.2-linux-mint-22.3-amd64.deb](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/xhup-flow-input-method-v3.0.2-linux-mint-22.3-amd64.deb) 和
+   下载 [xhup-flow-input-method-v3.1.0-linux-mint-22.3-amd64.deb](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.1.0/xhup-flow-input-method-v3.1.0-linux-mint-22.3-amd64.deb) 和
    `SHA256SUMS.txt`。在文件管理器中核对 SHA-256，或用第 2 节的校验方法。
 2. 双击 DEB，点「安装软件包」。系统会列出 Fcitx5、中州韵、Lua 等所需依赖。
    确认后按系统提示授权，缺少依赖时需能访问发行版软件源。
@@ -50,13 +56,13 @@ Mint 系统自带 Lua 插件可能显示「学习暂停」和 `bounded_api_unava
 
 Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练记录和 Rime 的学习词库是两份独立数据。
 
-输入法下载 [3.0.2 日用版](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-ime-v3.0.2)。可选 Trainer 下载 [v3.0.0 Release](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
+输入法下载 [3.1.0 日用版](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-ime-v3.1.0)。可选 Trainer 下载 [v3.0.0 Release](https://github.com/jacek4yang/rime-xhup-flow/releases/tag/xhup-flow-v3.0.0)。
 在该页的 Assets 里选附件，不要把 GitHub 自动提供的 `Source code (zip)` 当作可直接部署的 Rime 包。
 
 | 用途 | 附件文件名 |
 | --- | --- |
-| Mint 22.3 x86_64 输入法安装器 | `xhup-flow-input-method-v3.0.2-linux-mint-22.3-amd64.deb` |
-| 通用 Rime 便携方案（仅会话调序） | `xhup-flow-rime-v3.0.2.zip` |
+| Mint 22.3 x86_64 输入法安装器 | `xhup-flow-input-method-v3.1.0-linux-mint-22.3-amd64.deb` |
+| 通用 Rime 便携方案 | `xhup-flow-rime-v3.1.0.zip` |
 | Android ARM64 Trainer | `xhup-flow-trainer-v3.0.0-android-arm64.apk` |
 | Android 多架构 Trainer | `xhup-flow-trainer-v3.0.0-android-universal.apk` |
 | Windows x64 Trainer，二选一 | `xhup-flow-trainer-v3.0.0-windows-x64-setup.exe` 或 `xhup-flow-trainer-v3.0.0-windows-x64.msi` |
@@ -64,8 +70,8 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 | Debian/Ubuntu x64 Trainer | `xhup-flow-trainer-v3.0.0-linux-amd64.deb` |
 | Fedora/RPM x64 Trainer | `xhup-flow-trainer-v3.0.0-linux-x86_64.rpm` |
 
-[通用 ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/xhup-flow-rime-v3.0.2.zip)
-和 DEB 使用 [3.0.2 校验清单](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.0.2/SHA256SUMS.txt)。Trainer 请使用其发布页上的 `SHA256SUMS.txt`。
+[通用 ZIP](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.1.0/xhup-flow-rime-v3.1.0.zip)
+和 DEB 使用 [3.1.0 校验清单](https://github.com/jacek4yang/rime-xhup-flow/releases/download/xhup-flow-ime-v3.1.0/SHA256SUMS.txt)。Trainer 请使用其发布页上的 `SHA256SUMS.txt`。
 
 **通用 ZIP 的默认设置。** 会话记忆和上下文调序开启，个人词库学习关闭。
 会话记忆保存在内存中，重启后清空。输入 `lcui` 按 2 选“老是”，
@@ -77,7 +83,7 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 `0` 并重新部署。曾重排开关时务必按名称核对下标。个人词库学习由
 `flow/enable_user_dict` 单独控制，无需删除用户词库。参见包内 `INSTALL.md`。
 
-**验收边界**：底层运行时资格不代表用户平台已经通过实际输入法验收。3.0.2 尚未在 Windows、macOS 和 Android 前端验收。Windows/macOS Trainer 未签名，macOS 未公证。遇到系统安全拦截时先核对来源、哈希和发布说明；本文不要求关闭 SmartScreen、Gatekeeper 或 Play Protect。
+**验收边界**：底层运行时资格不代表用户平台已经通过实际输入法验收。3.1.0 尚未在 Windows、macOS 和 Android 前端验收。Windows/macOS Trainer 未签名，macOS 未公证。遇到系统安全拦截时先核对来源、哈希和发布说明；本文不要求关闭 SmartScreen、Gatekeeper 或 Play Protect。
 
 ## 2. 在电脑下载并核对 SHA-256
 
@@ -85,18 +91,18 @@ Trainer 不负责安装、升级、修复、卸载或部署 Rime 方案。训练
 
 ### Windows：PowerShell
 
-打开普通 PowerShell，按块复制。这里使用 `$HOME\Downloads\XHUP-v3.0.2`，不需要管理员权限。
+打开普通 PowerShell，按块复制。这里使用 `$HOME\Downloads\XHUP-v3.1.0`，不需要管理员权限。
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $AssetVersion = '3.0.0'
 $Releases = 'https://github.com/jacek4yang/rime-xhup-flow/releases/download'
-$Work = Join-Path $HOME 'Downloads\XHUP-v3.0.2'
+$Work = Join-Path $HOME 'Downloads\XHUP-v3.1.0'
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
 Set-Location $Work
 
 function Get-XhupAsset([string]$Name) {
-    $Tag = if ($Name -like 'xhup-flow-trainer-*') { 'xhup-flow-v3.0.0' } else { 'xhup-flow-ime-v3.0.2' }
+    $Tag = if ($Name -like 'xhup-flow-trainer-*') { 'xhup-flow-v3.0.0' } else { 'xhup-flow-ime-v3.1.0' }
     $Base = "$Releases/$Tag"
     Invoke-WebRequest "$Base/SHA256SUMS.txt" -OutFile "$Tag-SHA256SUMS.txt"
     Invoke-WebRequest "$Base/$Name" -OutFile $Name
@@ -110,7 +116,7 @@ function Get-XhupAsset([string]$Name) {
 }
 
 $Apk = "xhup-flow-trainer-v$AssetVersion-android-universal.apk"
-$RimeZip = "xhup-flow-rime-v3.0.2.zip"
+$RimeZip = "xhup-flow-rime-v3.1.0.zip"
 Get-XhupAsset $Apk
 Get-XhupAsset $RimeZip
 ```
@@ -120,15 +126,15 @@ Get-XhupAsset $RimeZip
 ```sh
 ASSET_VERSION='3.0.0'
 RELEASES='https://github.com/jacek4yang/rime-xhup-flow/releases/download'
-mkdir -p "$HOME/Downloads/XHUP-v3.0.2"
-cd "$HOME/Downloads/XHUP-v3.0.2" || exit
+mkdir -p "$HOME/Downloads/XHUP-v3.1.0"
+cd "$HOME/Downloads/XHUP-v3.1.0" || exit
 
 download_xhup() (
     set -eu
     file="$1"
     case "$file" in
         xhup-flow-trainer-*) tag=xhup-flow-v3.0.0 ;;
-        *) tag=xhup-flow-ime-v3.0.2 ;;
+        *) tag=xhup-flow-ime-v3.1.0 ;;
     esac
     curl -fL --retry 3 "$RELEASES/$tag/SHA256SUMS.txt" -o "$tag-SHA256SUMS.txt" || exit 1
     curl -fL --retry 3 "$RELEASES/$tag/$file" -o "$file" || exit 1
@@ -145,7 +151,7 @@ download_xhup() (
 )
 
 APK="xhup-flow-trainer-v$ASSET_VERSION-android-universal.apk"
-RIME_ZIP="xhup-flow-rime-v3.0.2.zip"
+RIME_ZIP="xhup-flow-rime-v3.1.0.zip"
 download_xhup "$APK" && download_xhup "$RIME_ZIP"
 ```
 

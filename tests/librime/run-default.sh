@@ -22,3 +22,7 @@ if [[ ${3:-} == --session-only ]]; then
     test -z "$(find "$out/profile" -name 'xhup_flow_user.userdb*' -print -quit)"
   done
 fi
+# Run after the clean-profile checks. This probe toggles a session option
+# and may commit a test phrase into this disposable profile.
+cc -std=c11 -O2 -Wall -Wextra -Werror "$here/runtime_neural_ranker.c" "${flags[@]}" -o "$out/neural"
+"${run[@]}" "$out/neural" "$out/profile" "$shared" 2>&1 | tee "$out/neural.log"
