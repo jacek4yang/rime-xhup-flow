@@ -53,7 +53,9 @@ end
 -- whole edit if it might override a user choice or an assigned priority.
 function M.reorder(rows, keys, reverse, shared)
   local limit = math.min(5, #rows)
-  if keys < 2 or limit < 2 or rows[1].score == rows[2].score or not reverse then return end
+  -- A short code can be both a phrase abbreviation and a shaped glyph.
+  -- Keep the native head before the length term can favor the glyph.
+  if keys < 4 or limit < 2 or rows[1].score == rows[2].score or not reverse then return end
   local seen = {}
   for i = 1, limit do
     local r = rows[i]

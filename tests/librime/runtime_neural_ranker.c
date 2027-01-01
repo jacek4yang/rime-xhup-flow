@@ -41,6 +41,8 @@ static int exercise(RimeApi *api, RimeSessionId s, RimeSessionId other) {
   if (api->get_option(s, option) || !api->get_option(other, option) ||
       !read_head(api, s, "xiybln", &a, &before, stock) ||
       !read_head(api, other, "xiybln", &b, &again, learned) ||
+      !read_head(api, s, "lui", &a, &again, teacher) ||
+      !read_head(api, other, "lui", &b, &again, teacher) ||
       !read_head(api, other, "lcui", &b, &again, teacher)) return 0;
   for (int i = 0; i < 5; ++i) {
     int matches = 0;

@@ -20,7 +20,10 @@ end
 -- No lookup until every eligible row has been validated.
 test({})
 test({row("a", 1)})
-test({row("ab", 1), row("cd", 0)}, nil, 1)
+for keys = 1, 3 do
+  test({row("ab", 1), row("cd", 0)}, nil, keys)
+  test({row("ab", 1), row("x", 0)}, nil, keys)
+end
 test({row("ab", 1), row("cd", 1)})
 test({row("ab", 1), row("ab", 0)})
 for _, key in ipairs({"protected", "learned", "user", "node", "score", "complete", "text"}) do
@@ -57,6 +60,7 @@ assert(calls.bc == 2 and calls.bcd == 2)
 -- For six keys the difference in activation is 7263.
 test({row("ab", 20000), row("x", 0)}, 2)
 test({row("ab", 20000), row("x", 0)}, nil, 2)
+test({row("ab", 1), row("x", 0)}, 2, 4)
 local han = string.char(228, 184, 173)
 test({row(han .. han, 1), row(han, 0)}, 2)
 test({row("ab", 10), row("ef", 9), row("gh", 8), row("ij", 7),
